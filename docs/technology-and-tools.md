@@ -1,8 +1,10 @@
 # Кажи виц — Technology and tools
 
-## Recommendation
+## Selected stack
 
-Use **Next.js App Router with React and TypeScript**, **Supabase for PostgreSQL and authentication**, and **Vercel for web hosting**. This is a recommendation for review. The repository does not yet have an application stack. Keep it a single web app maintained by the owner and Codex.
+Use **Next.js App Router with React and TypeScript**, **Supabase for PostgreSQL and authentication**, and **Vercel for web hosting**. The project owner approved this stack. Build a single web app maintained by the owner and Codex.
+
+## Options considered
 
 | Option | Fit for Кажи виц |
 | --- | --- |
