@@ -1,21 +1,20 @@
-# Next.js template
+# Кажи виц
 
-This is a Next.js template with shadcn/ui.
+A Macedonian joke card you can open once a day. The interface uses the Next.js shadcn starter, Base UI components, and GSAP for the card reveal.
 
-## Adding components
+## Run locally
 
-To add components to your app, run the following command:
+Use Node.js 24 and pnpm.
 
-```bash
-npx shadcn@latest add button
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-This will place the ui components in the `components` directory.
+Open http://localhost:3000. Run `pnpm lint`, `pnpm build`, and `pnpm typecheck` to check the project. The build writes a static preview to `out/`.
 
-## Using components
+## Preview behavior
 
-To use the components in your app, import them as follows:
+The daily card follows the Europe/Skopje calendar day. The preview stores openings, votes, and submission drafts in the current browser. Shared links let a recipient reveal a specific joke without using their daily opening.
 
-```tsx
-import { Button } from "@/components/ui/button";
-```
+The [project documents](docs/) cover the planned accounts, moderation, and deployment. The sample cards come from the [joke collection](docs/vicevi-collection.md).

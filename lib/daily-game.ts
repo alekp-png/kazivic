@@ -1,0 +1,111 @@
+import { jokes } from "./jokes"
+
+type Opening = { day: string; slug: string }
+export type Game = {
+  openings: Opening[]
+  ratings: Record<string, number>
+}
+export type Draft = { title: string; text: string; category: string }
+
+const storageKey = "kazivic:game:v2"
+const draftKey = "kazivic:draft:v2"
+const listeners = new Set<() => void>()
+const skopje = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Skopje", dateStyle: "short" })
+const emptyGame: Game = { openings: [], ratings: {} }
+let transient: Game | undefined
+let previousEncoding: string | null | undefined
+let snapshot = emptyGame
+
+export function skopjeDay(date = new Date()) {
+  return skopje.format(date)
+}
+
+export function readGame(): Game {
+  if (transient) return transient
+  try {
+    const encoded = localStorage.getItem(storageKey)
+    if (encoded !== previousEncoding) {
+      previousEncoding = encoded
+      snapshot = emptyGame
+      if (encoded) {
+        const parsed = JSON.parse(encoded) as Game | null
+        if (parsed && Array.isArray(parsed.openings) && parsed.ratings) snapshot = parsed
+      }
+    }
+  } catch {
+    // Use the most recent valid snapshot when browser storage is unavailable.
+  }
+  return snapshot
+}
+
+export function readServerGame() {
+  return emptyGame
+}
+
+export function subscribeGame(listener: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key === storageKey || event.key === null) listener()
+  }
+  listeners.add(listener)
+  window.addEventListener("storage", onStorage)
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener("storage", onStorage)
+  }
+}
+
+function writeGame(game: Game) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(game))
+  } catch {
+    transient = game
+  }
+  listeners.forEach((listener) => listener())
+}
+
+async function changeGame(update: (game: Game) => Game) {
+  const save = () => {
+    const previous = readGame()
+    const next = update(previous)
+    if (next !== previous) writeGame(next)
+  }
+  if (navigator.locks) {
+    await navigator.locks.request(storageKey, save)
+  } else {
+    save()
+  }
+}
+
+export function openDailyCard() {
+  return changeGame((game) => {
+    const day = skopjeDay()
+    if (game.openings.some((opening) => opening.day === day)) return game
+    const slate = jokes[Math.floor(Math.random() * jokes.length)]
+    return { ...game, openings: [...game.openings, { day, slug: slate.slug }] }
+  })
+}
+
+export function rateJoke(slug: string, stars: number) {
+  return changeGame((game) => {
+    if (!game.openings.some((opening) => opening.slug === slug)) return game
+    return { ...game, ratings: { ...game.ratings, [slug]: stars } }
+  })
+}
+
+export function readDraft(): Draft | null {
+  try {
+    const stored = localStorage.getItem(draftKey)
+    return stored ? JSON.parse(stored) as Draft : null
+  } catch {
+    return null
+  }
+}
+
+export function saveDraft(draft: Draft) {
+  try {
+    localStorage.setItem(draftKey, JSON.stringify(draft))
+    return true
+  } catch {
+    return false
+  }
+}
