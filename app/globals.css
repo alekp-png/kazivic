@@ -172,7 +172,13 @@ body { min-width: 18rem; }
 .card-label { position: absolute; z-index: 2; bottom: 2.5rem; inset-inline: 0; color: var(--foreground); text-align: center; font-size: 1.25rem; font-weight: 750; letter-spacing: -.06em; }
 .stage-status { position: absolute; bottom: .5rem; inset-inline: 1rem; margin: 0; text-align: center; color: var(--muted-foreground); font-size: .875rem; }
 
-.joke-card { justify-content: center; }
+.joke-card { position: relative; justify-content: center; }
+.card-close { position: absolute; inset: 0; z-index: 1; display: grid; justify-content: end; align-content: start; padding: .75rem; border-radius: inherit; color: var(--muted-foreground); }
+.card-close:not(:disabled) { cursor: pointer; }
+.card-close:not(:disabled):hover { color: var(--foreground); }
+.card-close:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.card-close svg { width: 1rem; height: 1rem; }
+.card-controls { position: relative; z-index: 2; }
 .joke-tags { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
 .joke-card h2, .archive-joke h2 { font-size: 1.75rem; font-weight: 650; line-height: 1.15; letter-spacing: -.045em; overflow-wrap: anywhere; }
 .joke-copy { display: grid; gap: .5rem; margin-block: .75rem; font-size: 1rem; line-height: 1.55; }

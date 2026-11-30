@@ -67,9 +67,10 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
   const [shareLink, setShareLink] = useState("")
   const flipRef = useRef<HTMLDivElement>(null)
   const jokeHeading = useRef<HTMLHeadingElement>(null)
+  const cardBack = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const timeline = useRef<gsap.core.Timeline | null>(null)
-  const revealTask = useRef<Promise<void> | null>(null)
+  const turnCard = useRef<(() => Promise<void>) | null>(null)
   const canReplay = repeatDraws && !sharedJoke
   const opening = game.openings.findLast((entry) => entry.day === day)
   const revealedJoke = sharedJoke
@@ -82,8 +83,8 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
     ...new Set(game.openings.map((entry) => entry.slug).reverse()),
   ].flatMap((slug) => jokes.filter((entry) => entry.slug === slug))
   const points = Object.keys(game.ratings).length
-  const canOpen =
-    Boolean(sharedJoke || day) && !flipping && (!revealedJoke || canReplay)
+  const canFlip = Boolean(sharedJoke || day) && !flipping
+  const canDraw = canFlip && (!revealedJoke || canReplay)
 
   useEffect(() => {
     const updateDay = () => setDay(skopjeDay())
@@ -118,46 +119,44 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
     } finally {
       setShowCardBack(false)
     }
+  }
+
+  function finishFlip() {
+    stopFlip()
+    turnCard.current = null
+    setFlipping(false)
     window.requestAnimationFrame(() =>
-      jokeHeading.current?.focus({ preventScroll: true })
+      (cardBack.current ?? jokeHeading.current)?.focus({ preventScroll: true })
     )
   }
 
-  function revealOnce() {
-    return (revealTask.current ??= reveal())
-  }
-
-  function flipCard() {
+  function animateFlip(turn: () => void | Promise<void>, direction = 1) {
     const node = flipRef.current
-    if (!canOpen || !node) return
-    setStatus("")
-    setShareLink("")
-    revealTask.current = null
+    if (!canFlip || !node || turnCard.current) return
+
+    let task: Promise<void> | undefined
+    const turnOnce = () => (task ??= Promise.resolve().then(turn))
+    turnCard.current = turnOnce
     setFlipping(true)
-    setShowCardBack(Boolean(canReplay && revealedJoke))
+
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      void revealOnce().finally(() => setFlipping(false))
+      void turnOnce().finally(finishFlip)
       return
     }
 
     timeline.current = gsap.timeline().to(node, {
-      rotateY: 90,
+      rotateY: 90 * direction,
       scale: 0.96,
       duration: 0.28,
       ease: "power2.in",
       onComplete: () => {
-        void revealOnce().finally(() => {
-          if (!timeline.current) return
+        void turnOnce().finally(() => {
+          if (turnCard.current !== turnOnce || !timeline.current) return
           timeline.current = gsap
-            .timeline({
-              onComplete: () => {
-                stopFlip()
-                setFlipping(false)
-              },
-            })
+            .timeline({ onComplete: finishFlip })
             .fromTo(
               node,
-              { rotateY: -90, scale: 0.96 },
+              { rotateY: -90 * direction, scale: 0.96 },
               { rotateY: 0, scale: 1, duration: 0.52, ease: "back.out(1.4)" }
             )
         })
@@ -165,9 +164,28 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
     })
   }
 
+  function drawCard() {
+    if (!canDraw || turnCard.current) return
+    setStatus("")
+    setShareLink("")
+    setShowCardBack(Boolean(revealedJoke))
+    animateFlip(reveal)
+  }
+
+  function toggleCard() {
+    if (!revealedJoke) {
+      drawCard()
+      return
+    }
+    const closing = Boolean(visibleJoke)
+    animateFlip(() => setShowCardBack(closing), closing ? -1 : 1)
+  }
+
   function skipFlip() {
+    const turn = turnCard.current
+    if (!turn) return
     stopFlip()
-    void revealOnce().finally(() => setFlipping(false))
+    void turn().finally(finishFlip)
   }
 
   async function vote(joke: Joke, value: number, inPanel: boolean) {
@@ -355,8 +373,8 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
                 <Button
                   type="button"
                   size="lg"
-                  onClick={flipCard}
-                  disabled={!canOpen}
+                  onClick={drawCard}
+                  disabled={!canDraw}
                 >
                   <RotateCcw />{" "}
                   {canReplay && revealedJoke
@@ -386,15 +404,26 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
                     className="card-face joke-card"
                     data-testid="revealed-card"
                   >
+                    <button
+                      type="button"
+                      className="card-close"
+                      aria-label="Затвори ја картата"
+                      disabled={!canFlip}
+                      onClick={toggleCard}
+                    >
+                      <RotateCcw aria-hidden="true" />
+                    </button>
                     <CardContent>
                       {jokeCopy(visibleJoke, true)}
                       {!sharedJoke && (
                         <>
-                          {actions(visibleJoke)}
+                          <div className="card-controls">
+                            {actions(visibleJoke)}
+                          </div>
                           <Button
                             type="button"
                             variant="link"
-                            className="mt-2 h-auto px-0"
+                            className="relative z-10 mt-2 h-auto px-0"
                             onClick={() => openPanel("submit")}
                           >
                             Знаеш појак? Кажи го.
@@ -407,9 +436,14 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
                   <button
                     type="button"
                     className="card-face card-back"
-                    disabled={!canOpen}
-                    aria-label="Отвори ја картата"
-                    onClick={flipCard}
+                    ref={cardBack}
+                    disabled={!canFlip}
+                    aria-label={
+                      revealedJoke
+                        ? "Отвори ја картата повторно"
+                        : "Отвори ја картата"
+                    }
+                    onClick={toggleCard}
                   >
                     <span className="card-frame" aria-hidden="true" />
                     <span className="card-top" aria-hidden="true">
