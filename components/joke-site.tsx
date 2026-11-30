@@ -51,6 +51,8 @@ import {
 } from "@/lib/daily-game"
 import { categories, jokes, type Joke } from "@/lib/jokes"
 
+const versionBase = process.env.NEXT_PUBLIC_KAZIVIC_VERSION_BASE ?? ""
+
 const emptyDraft: Draft = { title: "", text: "", category: "" }
 
 export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
@@ -200,7 +202,10 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
   }
 
   async function share(joke: Joke, inPanel: boolean) {
-    const url = new URL(`/vic/${joke.slug}/`, window.location.origin).href
+    const url = new URL(
+      `${versionBase}/vic/${joke.slug}/`,
+      window.location.origin
+    ).href
     try {
       await navigator.clipboard.writeText(url)
       setShareLink("")
@@ -451,7 +456,7 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
                     </span>
                     <Image
                       className="card-art"
-                      src="/card-smile.webp"
+                      src={`${versionBase}/card-smile.webp`}
                       alt=""
                       width={768}
                       height={768}

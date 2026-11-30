@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { Geist_Mono, Inter } from "next/font/google"
+import { VersionSwitcher } from "@/components/version-switcher"
 
 import "./globals.css"
 
@@ -17,10 +18,18 @@ export const metadata: Metadata = {
   description: "Една карта на ден. Преврти ја и види што ти се паднало.",
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  const version = process.env.NEXT_PUBLIC_KAZIVIC_VERSION
   return (
     <html lang="mk" className={`dark ${inter.variable} ${mono.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {version && <VersionSwitcher active={version} />}
+      </body>
     </html>
   )
 }

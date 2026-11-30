@@ -7,3 +7,14 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+
+## Versioned preview
+
+When the repository owner uses the command `push` in a prompt, save a new preview
+version. Read `preview-versions.json` and check existing remote tags. Append the
+next consecutive label, commit the current source and registry, and create the
+matching immutable Git tag at that commit. Build the private preview with
+`pnpm preview:build`, verify the version routes, and push the branch and new tag
+to gh. Publish the output to the existing private Кажи виц Site. Report the
+saved label and preview link. Keep earlier tags and their version URLs available.
