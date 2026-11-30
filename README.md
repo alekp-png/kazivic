@@ -15,6 +15,6 @@ Open http://localhost:3000. Run `pnpm lint`, `pnpm build`, and `pnpm typecheck` 
 
 ## Preview behavior
 
-The daily card follows the Europe/Skopje calendar day. The preview stores openings, votes, and submission drafts in the current browser. Shared links let a recipient reveal a specific joke without using their daily opening.
+The daily card follows the Europe/Skopje calendar day. The preview stores openings, votes, and submission drafts in the current browser. Shared links let a recipient reveal a specific joke without using their daily opening. Set `NEXT_PUBLIC_KAZIVIC_PREVIEW=true` when starting or building the app to enable repeat draws for animation testing.
 
 The [project documents](docs/) cover the planned accounts, moderation, and deployment. The sample cards come from the [joke collection](docs/vicevi-collection.md).

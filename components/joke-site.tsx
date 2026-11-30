@@ -43,6 +43,7 @@ import {
   readDraft,
   readGame,
   readServerGame,
+  repeatDraws,
   saveDraft,
   skopjeDay,
   subscribeGame,
@@ -56,6 +57,7 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
   const game = useSyncExternalStore(subscribeGame, readGame, readServerGame)
   const [day, setDay] = useState("")
   const [flipping, setFlipping] = useState(false)
+  const [showCardBack, setShowCardBack] = useState(false)
   const [sharedOpen, setSharedOpen] = useState(false)
   const [panel, setPanel] = useState<"submit" | "joke" | null>(null)
   const [archiveJoke, setArchiveJoke] = useState<Joke | null>(null)
@@ -67,17 +69,21 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
   const jokeHeading = useRef<HTMLHeadingElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const timeline = useRef<gsap.core.Timeline | null>(null)
-  const opening = game.openings.find((entry) => entry.day === day)
-  const visibleJoke = sharedJoke
+  const revealTask = useRef<Promise<void> | null>(null)
+  const canReplay = repeatDraws && !sharedJoke
+  const opening = game.openings.findLast((entry) => entry.day === day)
+  const revealedJoke = sharedJoke
     ? sharedOpen
       ? sharedJoke
       : undefined
     : jokes.find((entry) => entry.slug === opening?.slug)
+  const visibleJoke = showCardBack ? undefined : revealedJoke
   const archive = [
     ...new Set(game.openings.map((entry) => entry.slug).reverse()),
   ].flatMap((slug) => jokes.filter((entry) => entry.slug === slug))
   const points = Object.keys(game.ratings).length
-  const canOpen = Boolean(sharedJoke || day) && !flipping && !visibleJoke
+  const canOpen =
+    Boolean(sharedJoke || day) && !flipping && (!revealedJoke || canReplay)
 
   useEffect(() => {
     const updateDay = () => setDay(skopjeDay())
@@ -109,10 +115,16 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
     } catch {
       setStatus("Не успеа отворањето. Пробај пак.")
       return
+    } finally {
+      setShowCardBack(false)
     }
     window.requestAnimationFrame(() =>
       jokeHeading.current?.focus({ preventScroll: true })
     )
+  }
+
+  function revealOnce() {
+    return (revealTask.current ??= reveal())
   }
 
   function flipCard() {
@@ -120,9 +132,11 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
     if (!canOpen || !node) return
     setStatus("")
     setShareLink("")
+    revealTask.current = null
     setFlipping(true)
+    setShowCardBack(Boolean(canReplay && revealedJoke))
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      void reveal().finally(() => setFlipping(false))
+      void revealOnce().finally(() => setFlipping(false))
       return
     }
 
@@ -132,7 +146,7 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
       duration: 0.28,
       ease: "power2.in",
       onComplete: () => {
-        void reveal().finally(() => {
+        void revealOnce().finally(() => {
           if (!timeline.current) return
           timeline.current = gsap
             .timeline({
@@ -153,7 +167,7 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
 
   function skipFlip() {
     stopFlip()
-    void reveal().finally(() => setFlipping(false))
+    void revealOnce().finally(() => setFlipping(false))
   }
 
   async function vote(joke: Joke, value: number, inPanel: boolean) {
@@ -323,10 +337,12 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
             <p className="hero-description">
               {sharedJoke
                 ? "Преврти ја картата да видиш што ти пратиле."
-                : "Една карта на ден. Преврти ја и види што ти се паднало."}
+                : canReplay
+                  ? "Преврти ја картата и види што ти се паднало."
+                  : "Една карта на ден. Преврти ја и види што ти се паднало."}
             </p>
             <div className="hero-actions">
-              {visibleJoke && (
+              {revealedJoke && !canReplay && (
                 <Button
                   size="lg"
                   nativeButton={false}
@@ -335,14 +351,17 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
                   {sharedJoke ? "Мојот дневен виц" : "Отвори го штекот"}
                 </Button>
               )}
-              {!visibleJoke && (
+              {(!revealedJoke || canReplay) && (
                 <Button
                   type="button"
                   size="lg"
                   onClick={flipCard}
                   disabled={!canOpen}
                 >
-                  <RotateCcw /> Преврти ја картата
+                  <RotateCcw />{" "}
+                  {canReplay && revealedJoke
+                    ? "Отвори нова карта"
+                    : "Преврти ја картата"}
                 </Button>
               )}
               {flipping && (
@@ -351,7 +370,7 @@ export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
                 </Button>
               )}
             </div>
-            {!sharedJoke && (
+            {!sharedJoke && !canReplay && (
               <p className="next-card">
                 <Clock3 /> Нова карта на полноќ
               </p>

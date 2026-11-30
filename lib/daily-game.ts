@@ -7,10 +7,15 @@ export type Game = {
 }
 export type Draft = { title: string; text: string; category: string }
 
+export const repeatDraws = process.env.NEXT_PUBLIC_KAZIVIC_PREVIEW === "true"
+
 const storageKey = "kazivic:game:v2"
 const draftKey = "kazivic:draft:v2"
 const listeners = new Set<() => void>()
-const skopje = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Skopje", dateStyle: "short" })
+const skopje = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Skopje",
+  dateStyle: "short",
+})
 const emptyGame: Game = { openings: [], ratings: {} }
 let transient: Game | undefined
 let previousEncoding: string | null | undefined
@@ -29,7 +34,8 @@ export function readGame(): Game {
       snapshot = emptyGame
       if (encoded) {
         const parsed = JSON.parse(encoded) as Game | null
-        if (parsed && Array.isArray(parsed.openings) && parsed.ratings) snapshot = parsed
+        if (parsed && Array.isArray(parsed.openings) && parsed.ratings)
+          snapshot = parsed
       }
     }
   } catch {
@@ -79,8 +85,17 @@ async function changeGame(update: (game: Game) => Game) {
 export function openDailyCard() {
   return changeGame((game) => {
     const day = skopjeDay()
-    if (game.openings.some((opening) => opening.day === day)) return game
-    const slate = jokes[Math.floor(Math.random() * jokes.length)]
+    const today = game.openings.filter((opening) => opening.day === day)
+    if (today.length && !repeatDraws) return game
+
+    // Cycle through unseen cards first and avoid immediate repeats when the deck runs out.
+    const seen = new Set(today.map((opening) => opening.slug))
+    const last = today.at(-1)?.slug
+    const unseen = jokes.filter((joke) => !seen.has(joke.slug))
+    const pool = unseen.length
+      ? unseen
+      : jokes.filter((joke) => joke.slug !== last)
+    const slate = pool[Math.floor(Math.random() * pool.length)] ?? jokes[0]
     return { ...game, openings: [...game.openings, { day, slug: slate.slug }] }
   })
 }
@@ -95,7 +110,7 @@ export function rateJoke(slug: string, stars: number) {
 export function readDraft(): Draft | null {
   try {
     const stored = localStorage.getItem(draftKey)
-    return stored ? JSON.parse(stored) as Draft : null
+    return stored ? (JSON.parse(stored) as Draft) : null
   } catch {
     return null
   }
