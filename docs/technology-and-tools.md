@@ -12,7 +12,7 @@ Use **Next.js App Router with React and TypeScript**, **Supabase for PostgreSQL 
 | Astro | Can support auth, server routes, and React components. It is a strong fit for a primarily editorial website. The daily draw, archive, ratings, and moderation make this project more of an app. |
 | React with Vite | A good fit for the interactive UI. Personalized data, server-enforced draws, authentication, and server-rendered share previews would require additional architectural decisions and services. React is already part of the Next.js option. |
 
-Use TypeScript because card states, visibility, draw results, and points are shared across the UI and server. Use CSS variables and CSS Modules to start. CSS transforms can handle the flip and honor reduced motion. Select additional styling or animation tools after the design references establish a need.
+Use TypeScript because card states, visibility, draw results, and points are shared across the UI and server. Use CSS variables and CSS Modules to start. The first preview uses GSAP for the card flip with a reduced-motion fallback.
 
 ## Data and server behavior
 

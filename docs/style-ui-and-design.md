@@ -23,3 +23,9 @@
 | Share preview | **„Ти пратија виц. Ај отвори го.“** is a proposed teaser. Keep the joke and punchline out of the preview. |
 | Submit invitation | **„Знаеш појак? Кажи го.“** is confirmed. |
 | Variant invitation | **„Кажи ја твојата верзија“** is a possible addition for relevant dialect jokes. |
+
+## First implementation
+
+- Product Lab AI inspired the fine dividing lines, split layout, and pill navigation. GSAP inspired the deep dark surfaces, vivid lime controls, and the eased flip. The playing-card artwork and lettering are original to Кажи виц.
+- Use a 4-point scale for spacing, typography, and standard component sizes. Thin rules and optical adjustments can sit outside the scale. Use Onest for display text and Manrope for interface text with Cyrillic support.
+- The reveal uses a short GSAP flip and respects reduced-motion preferences.
