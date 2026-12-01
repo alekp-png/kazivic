@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const output = join(root, "out")
+const switcher = join("components", "version-switcher.tsx")
 const { versions } = JSON.parse(
   readFileSync(join(root, "preview-versions.json"), "utf8")
 )
@@ -44,7 +45,7 @@ for (const version of versions) {
   run("git", ["rev-parse", "--verify", `refs/tags/${version}^{commit}`])
 }
 
-build(root, versions.at(-1))
+build(root, process.argv.includes("--draft") ? "draft" : versions.at(-1))
 const archive = join(output, "versions")
 mkdirSync(archive, { recursive: true })
 
@@ -61,6 +62,8 @@ try {
       `refs/tags/${version}`,
     ])
     try {
+      // Keep saved app content intact while sharing the latest preview controls.
+      cpSync(join(root, switcher), join(checkout, switcher))
       run("pnpm", ["install", "--frozen-lockfile"], checkout, {
         ...process.env,
         CI: "1",

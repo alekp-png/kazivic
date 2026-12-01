@@ -1,11 +1,12 @@
-import { jokes } from "./jokes"
+import { readCatalog } from "./joke-catalog"
+import { developmentJoke, jokes } from "./jokes"
 
 type Opening = { day: string; slug: string }
 export type Game = {
   openings: Opening[]
   ratings: Record<string, number>
 }
-export type Draft = { title: string; text: string; category: string }
+export type Draft = { text: string; category: string }
 
 export const repeatDraws = process.env.NEXT_PUBLIC_KAZIVIC_PREVIEW === "true"
 
@@ -91,11 +92,16 @@ export function openDailyCard() {
     // Cycle through unseen cards first and avoid immediate repeats when the deck runs out.
     const seen = new Set(today.map((opening) => opening.slug))
     const last = today.at(-1)?.slug
-    const unseen = jokes.filter((joke) => !seen.has(joke.slug))
+    const catalog = readCatalog()
+    const available = repeatDraws
+      ? [developmentJoke]
+      : jokes.filter((joke) => !catalog[joke.slug]?.deleted)
+    const unseen = available.filter((joke) => !seen.has(joke.slug))
     const pool = unseen.length
       ? unseen
-      : jokes.filter((joke) => joke.slug !== last)
-    const slate = pool[Math.floor(Math.random() * pool.length)] ?? jokes[0]
+      : available.filter((joke) => joke.slug !== last)
+    const slate = pool[Math.floor(Math.random() * pool.length)] ?? available[0]
+    if (!slate) throw new Error("No jokes are available in the deck.")
     return { ...game, openings: [...game.openings, { day, slug: slate.slug }] }
   })
 }

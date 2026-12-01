@@ -4,10 +4,12 @@ import { Layers3 } from "lucide-react"
 import { useEffect, useRef, useState, type FocusEvent } from "react"
 import { Button, buttonVariants } from "@/components/ui/button"
 
+const isCurrentPreview = !process.env.NEXT_PUBLIC_KAZIVIC_VERSION_BASE
+
 export function VersionSwitcher({ active }: { active: string }) {
   const zone = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  const [versions, setVersions] = useState([active])
+  const [versions, setVersions] = useState(active === "draft" ? [] : [active])
   const [hovered, setHovered] = useState(false)
   const [keyboard, setKeyboard] = useState(false)
   const [pinned, setPinned] = useState(false)
@@ -26,7 +28,9 @@ export function VersionSwitcher({ active }: { active: string }) {
           (label): label is string =>
             typeof label === "string" && /^v[1-9]\d*$/.test(label)
         )
-        if (labels.includes(active)) setVersions([...new Set(labels)])
+        if (active === "draft" || labels.includes(active)) {
+          setVersions([...new Set(labels)])
+        }
       })
       .catch(() => {})
     return () => request.abort()
@@ -104,19 +108,38 @@ export function VersionSwitcher({ active }: { active: string }) {
       <nav
         id="preview-versions"
         className="version-panel"
-        aria-label="Зачувани верзии"
+        aria-label="Верзии"
         aria-hidden={!open}
       >
         <div className="version-buttons">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- A native link leaves the snapshot's Next.js basePath. */}
+          <a
+            href="/"
+            className={buttonVariants({
+              variant: isCurrentPreview ? "secondary" : "ghost",
+              size: "sm",
+            })}
+            aria-current={isCurrentPreview ? "page" : undefined}
+            aria-label="Тековна верзија"
+            title="Current"
+            tabIndex={open ? undefined : -1}
+          >
+            C
+          </a>
           {versions.map((version) => (
             <a
               key={version}
               href={`/versions/${version}/`}
               className={buttonVariants({
-                variant: version === active ? "secondary" : "ghost",
+                variant:
+                  !isCurrentPreview && version === active
+                    ? "secondary"
+                    : "ghost",
                 size: "sm",
               })}
-              aria-current={version === active ? "page" : undefined}
+              aria-current={
+                !isCurrentPreview && version === active ? "page" : undefined
+              }
               tabIndex={open ? undefined : -1}
             >
               {version}
