@@ -30,6 +30,7 @@ import { flushSync } from "react-dom"
 import {
   animateCaptionWord,
   animateCardWindup,
+  animatePackBurst,
   MotionJokeCopy,
   revealSpeed,
 } from "@/components/joke-motion"
@@ -268,6 +269,21 @@ export function JokeSite({
     timeline.current = null
     if (flipRef.current)
       gsap.set(flipRef.current, { clearProps: "transform,opacity" })
+    resetPack()
+  }
+
+  function resetPack() {
+    const pack = cardBack.current
+    if (!pack) return
+    gsap.set(pack, { clearProps: "transform" })
+    gsap.set(
+      pack.querySelectorAll(
+        ".pack-shell, .pack-piece, .pack-burst-light, .pack-halo, .pack-seam, .pack-spark"
+      ),
+      {
+        clearProps: "transform,opacity,visibility,--pack-inflation,--pack-width,--pack-height",
+      }
+    )
   }
 
   async function reveal() {
@@ -321,195 +337,199 @@ export function JokeSite({
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches
+    const opening = direction === 1
+    const pack = cardBack.current
+    const burstPack = opening && !reduced && !inspection ? pack : null
     const audio = getJokeVoice(expectedJoke) && audioRef.current
-    let playback: Promise<boolean> | undefined
-    if (audio && !inspection) {
+    function playVoice(start: number) {
+      if (!audio) return Promise.resolve(false)
       audio.playbackRate = 1
-      audio.currentTime = 0
-      playback = audio.play().then(
+      audio.currentTime = start
+      return audio.play().then(
         () => true,
         () => false
       )
-    } else {
-      audioRef.current?.pause()
     }
+    audioRef.current?.pause()
+    // The burst has its own timing. Keep a short lead-in from the recording
+    // after it clears, with the caption clock still using the original cues.
+    const playback = !inspection && !burstPack ? playVoice(0) : undefined
 
     if (reduced && !audio) {
       void turnOnce().finally(finishFlip)
       return
     }
 
-    const opening = direction === 1
     const windup = gsap.timeline()
     timeline.current = windup
 
-    if (opening && !reduced && !inspection) {
-      animateCardWindup(windup, node)
+    if (burstPack) {
+      animatePackBurst(windup, burstPack)
+    } else {
+      if (opening && !reduced && !inspection) animateCardWindup(windup, node)
+      windup.to(node, {
+        rotateY: 90 * direction,
+        scale: 0.9,
+        y: opening ? -12 : 0,
+        duration: reduced || inspection ? 0 : opening ? 0.14 : 0.22,
+        ease: "power3.in",
+      })
     }
+    windup.call(() => {
+      void turnOnce().then((joke) => {
+        if (turnCard.current !== turnOnce || !timeline.current) return
+        const voice = getJokeVoice(joke)
+        const arrival = gsap.timeline({
+          paused: Boolean(voice),
+          onComplete:
+            inspection && voice ? undefined : () => finishFlip(Boolean(voice)),
+        })
+        timeline.current = arrival
 
-    windup.to(node, {
-      rotateY: 90 * direction,
-      scale: 0.9,
-      y: opening ? -12 : 0,
-      duration: reduced || inspection ? 0 : opening ? 0.14 : 0.22,
-      ease: "power3.in",
-      onComplete: () => {
-        void turnOnce().then((joke) => {
-          if (turnCard.current !== turnOnce || !timeline.current) return
-          const voice = getJokeVoice(joke)
-          const arrival = gsap.timeline({
-            paused: Boolean(voice),
-            onComplete:
-              inspection && voice
-                ? undefined
-                : () => finishFlip(Boolean(voice)),
+        if (!joke) {
+          resetPack()
+          arrival.fromTo(
+            node,
+            { rotateY: -90 * direction, scale: 0.9 },
+            {
+              rotateY: 0,
+              y: 0,
+              scale: 1,
+              duration: 0.34,
+              ease: "back.out(1.9)",
+            }
+          )
+          return
+        }
+
+        gsap.set(node, { opacity: 0, rotateY: 0, y: 0, scale: 1 })
+        flushSync(() => setMotionJoke(joke))
+        const text = motionText.current
+        const punch = text?.querySelector(".motion-punch")
+        if (!text || !punch) {
+          finishFlip()
+          return
+        }
+
+        const setup = text.querySelectorAll(".motion-setup .motion-word")
+        const words = punch.querySelectorAll(".motion-word")
+        arrival.timeScale(revealSpeed)
+        if (voice) {
+          const subtitleWords = [...setup, ...words]
+          voice.cues.forEach((cue, index) => {
+            animateCaptionWord(arrival, subtitleWords[index], cue, reduced)
           })
-          timeline.current = arrival
-
-          if (!joke) {
-            arrival.fromTo(
-              node,
-              { rotateY: -90 * direction, scale: 0.9 },
-              {
-                rotateY: 0,
-                y: 0,
-                scale: 1,
-                duration: 0.34,
-                ease: "back.out(1.9)",
-              }
+        } else if (setup.length) {
+          arrival.fromTo(
+            setup,
+            { opacity: 0, y: 16, scale: 0.86, filter: "blur(4px)" },
+            {
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              filter: "blur(0px)",
+              duration: setupWordDuration,
+              stagger: { amount: 0.3 },
+              ease: "power3.out",
+            },
+            0
+          )
+        }
+        if (!voice) {
+          arrival
+            .addLabel(
+              "punchline",
+              arrival.duration() + punchlinePause * revealSpeed
             )
-            return
-          }
-
-          gsap.set(node, { opacity: 0, rotateY: 0, y: 0, scale: 1 })
-          flushSync(() => setMotionJoke(joke))
-          const text = motionText.current
-          const punch = text?.querySelector(".motion-punch")
-          if (!text || !punch) {
-            finishFlip()
-            return
-          }
-
-          const setup = text.querySelectorAll(".motion-setup .motion-word")
-          const words = punch.querySelectorAll(".motion-word")
-          arrival.timeScale(revealSpeed)
-          if (voice) {
-            const subtitleWords = [...setup, ...words]
-            voice.cues.forEach((cue, index) => {
-              animateCaptionWord(arrival, subtitleWords[index], cue, reduced)
-            })
-          } else if (setup.length) {
-            arrival.fromTo(
-              setup,
-              { opacity: 0, y: 16, scale: 0.86, filter: "blur(4px)" },
+            .fromTo(
+              words,
+              { opacity: 0, y: 14 },
               {
                 opacity: 1,
                 y: 0,
-                scale: 1,
-                filter: "blur(0px)",
-                duration: setupWordDuration,
-                stagger: { amount: 0.3 },
+                duration: 0.16,
+                stagger: { amount: 0.14 },
                 ease: "power3.out",
               },
-              0
+              "punchline"
             )
-          }
-          if (!voice) {
-            arrival
-              .addLabel(
-                "punchline",
-                arrival.duration() + punchlinePause * revealSpeed
-              )
-              .fromTo(
-                words,
-                { opacity: 0, y: 14 },
-                {
-                  opacity: 1,
-                  y: 0,
-                  duration: 0.16,
-                  stagger: { amount: 0.14 },
-                  ease: "power3.out",
+        }
+        arrival.addLabel(
+          "land",
+          Math.max(arrival.duration(), (voice?.duration ?? 0) * revealSpeed) +
+            readingHold * revealSpeed
+        )
+        if (reduced) {
+          arrival
+            .set(text, { opacity: 0 }, "land")
+            .set(node, { opacity: 1 }, "land")
+        } else {
+          arrival
+            .to(
+              text,
+              {
+                scale: 0.52,
+                y: () => {
+                  const target = node
+                    .querySelector(".joke-copy")
+                    ?.getBoundingClientRect()
+                  const source = text.getBoundingClientRect()
+                  return target
+                    ? target.top +
+                        target.height / 2 -
+                        source.top -
+                        source.height / 2
+                    : 0
                 },
-                "punchline"
-              )
-          }
-          arrival.addLabel(
-            "land",
-            Math.max(arrival.duration(), (voice?.duration ?? 0) * revealSpeed) +
-              readingHold * revealSpeed
-          )
-          if (reduced) {
-            arrival
-              .set(text, { opacity: 0 }, "land")
-              .set(node, { opacity: 1 }, "land")
-          } else {
-            arrival
-              .to(
-                text,
-                {
-                  scale: 0.52,
-                  y: () => {
-                    const target = node
-                      .querySelector(".joke-copy")
-                      ?.getBoundingClientRect()
-                    const source = text.getBoundingClientRect()
-                    return target
-                      ? target.top +
-                          target.height / 2 -
-                          source.top -
-                          source.height / 2
-                      : 0
-                  },
-                  opacity: 0,
-                  duration: 0.64,
-                  ease: "power2.inOut",
-                },
-                "land"
-              )
-              .fromTo(
-                node,
-                { opacity: 0, scale: 0.93 },
-                {
-                  opacity: 1,
-                  scale: 1,
-                  duration: cardArrivalDuration,
-                  ease: "power2.out",
-                },
-                `land+=${cardArrivalOffset}`
-              )
-          }
+                opacity: 0,
+                duration: 0.64,
+                ease: "power2.inOut",
+              },
+              "land"
+            )
+            .fromTo(
+              node,
+              { opacity: 0, scale: 0.93 },
+              {
+                opacity: 1,
+                scale: 1,
+                duration: cardArrivalDuration,
+                ease: "power2.out",
+              },
+              `land+=${cardArrivalOffset}`
+            )
+        }
 
-          if (inspection && voice) {
-            detachVoiceClock.current = runRevealInspection(
-              inspection,
-              arrival,
-              revealSpeed,
-              audio ?? null
-            )
-          } else if (voice) {
-            void (playback ?? Promise.resolve(false)).then((playing) => {
-              if (timeline.current !== arrival) return
-              if (!audio || !playing) {
+        if (inspection && voice) {
+          detachVoiceClock.current = runRevealInspection(
+            inspection,
+            arrival,
+            revealSpeed,
+            audio ?? null
+          )
+        } else if (voice) {
+          void (playback ?? playVoice(0.74)).then((playing) => {
+            if (timeline.current !== arrival) return
+            if (!audio || !playing) {
+              arrival.play()
+              return
+            }
+            const syncAudio = () => {
+              arrival.time(audio.currentTime * revealSpeed)
+              if (audio.ended || audio.paused || audio.error) {
+                detachVoiceClock.current?.()
                 arrival.play()
-                return
               }
-              const syncAudio = () => {
-                arrival.time(audio.currentTime * revealSpeed)
-                if (audio.ended || audio.paused || audio.error) {
-                  detachVoiceClock.current?.()
-                  arrival.play()
-                }
-              }
-              detachVoiceClock.current = () => {
-                gsap.ticker.remove(syncAudio)
-                detachVoiceClock.current = null
-              }
-              gsap.ticker.add(syncAudio)
-              syncAudio()
-            })
-          }
-        })
-      },
+            }
+            detachVoiceClock.current = () => {
+              gsap.ticker.remove(syncAudio)
+              detachVoiceClock.current = null
+            }
+            gsap.ticker.add(syncAudio)
+            syncAudio()
+          })
+        }
+      })
     })
   }
 
@@ -517,7 +537,7 @@ export function JokeSite({
     if (!canDraw || turnCard.current) return
     setStatus("")
     setShareLink("")
-    setShowCardBack(Boolean(revealedJoke))
+    if (visibleJoke) flushSync(() => setShowCardBack(true))
     const expectedJoke = sharedJoke ?? (canReplay ? developmentJoke : undefined)
     animateFlip(reveal, 1, expectedJoke && getJokeText(expectedJoke, catalog))
   }
@@ -731,10 +751,10 @@ export function JokeSite({
               </h1>
               <p className="hero-description">
                 {sharedJoke
-                  ? "Преврти ја картата да видиш што ти пратиле."
+                  ? "Отвори го пакетчето да видиш што ти пратиле."
                   : canReplay
-                    ? "Преврти ја картата и види што ти се паднало."
-                    : "Една карта на ден. Преврти ја и види што ти се паднало."}
+                    ? "Отвори го пакетчето и види што ти се паднало."
+                    : "Една карта на ден. Отвори го пакетчето и види што ти се паднало."}
               </p>
               {!sharedJoke && !canReplay && (
                 <p className="next-card">
@@ -783,17 +803,43 @@ export function JokeSite({
                     ) : (
                       <button
                         type="button"
-                        className="card-face card-back"
+                        className="card-face pack-trigger"
                         ref={cardBack}
                         disabled={!canFlip}
                         aria-label={
                           revealedJoke
                             ? "Отвори ја картата повторно"
-                            : "Отвори ја картата"
+                            : "Отвори го пакетчето"
                         }
                         onClick={toggleCard}
                       >
-                        <PackArtwork preload />
+                        <span className="pack-halo" aria-hidden="true" />
+                        <span className="pack-shell" aria-hidden="true">
+                          <span className="pack-reverse" />
+                          <span className="pack-edge pack-edge-left" />
+                          <span className="pack-edge pack-edge-right" />
+                          <span className="pack-edge pack-edge-top" />
+                          <span className="pack-edge pack-edge-bottom" />
+                          <span className="card-back pack-surface">
+                            <PackArtwork preload />
+                            <span className="pack-seam" />
+                          </span>
+                        </span>
+                        <span className="pack-fragments" aria-hidden="true">
+                          {Array.from({ length: 4 }, (_, index) => (
+                            <span key={index} className="card-back pack-piece">
+                              <PackArtwork />
+                            </span>
+                          ))}
+                        </span>
+                        <span className="pack-burst-light" aria-hidden="true" />
+                        {Array.from({ length: 14 }, (_, index) => (
+                          <span
+                            key={index}
+                            className="pack-spark"
+                            aria-hidden="true"
+                          />
+                        ))}
                       </button>
                     )}
                   </div>

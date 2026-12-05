@@ -3,6 +3,7 @@ import { getJokeVoice, type JokeVoiceCue } from "@/lib/joke-voice"
 import type { Joke } from "@/lib/jokes"
 
 export const revealSpeed = 0.6
+const packOpeningSpeed = 1.7
 const captionLeadSeconds = 0.025
 
 export function animateCardWindup(
@@ -26,6 +27,194 @@ export function animateCardWindup(
       { x: 0, rotateZ: 0 },
     ],
     duration: 0.18,
+  })
+}
+
+export function animatePackBurst(
+  timeline: gsap.core.Timeline,
+  pack: HTMLElement
+) {
+  const shell = pack.querySelector(".pack-shell")
+  const pieces = Array.from(pack.querySelectorAll(".pack-piece"))
+  const light = pack.querySelector(".pack-burst-light")
+  const halo = pack.querySelector(".pack-halo")
+  const seam = pack.querySelector(".pack-seam")
+  const sparks = Array.from(pack.querySelectorAll(".pack-spark"))
+  if (!shell || !light || !halo || !seam) return
+
+  const trajectories = [
+    {
+      xPercent: -69,
+      y: -96,
+      z: 125,
+      rotationX: -68,
+      rotationY: -76,
+      rotation: -47,
+    },
+    {
+      xPercent: 63,
+      y: -104,
+      z: 58,
+      rotationX: 77,
+      rotationY: 59,
+      rotation: 54,
+    },
+    {
+      xPercent: -53,
+      y: 80,
+      z: -125,
+      rotationX: 66,
+      rotationY: 36,
+      rotation: 33,
+    },
+    {
+      xPercent: 65,
+      y: 84,
+      z: 94,
+      rotationX: -49,
+      rotationY: 88,
+      rotation: -60,
+    },
+  ]
+
+  timeline
+    .timeScale(packOpeningSpeed)
+    .to(pack, { y: 6, scale: 0.94, duration: 0.18, ease: "power2.in" })
+    .fromTo(
+      halo,
+      { scale: 0.75 },
+      { scale: 1.1, opacity: 0.75, duration: 0.46 },
+      0.1
+    )
+    .to(
+      pack,
+      {
+        y: -24,
+        z: 28,
+        rotationX: 17,
+        rotationY: -36,
+        rotation: -11,
+        scale: 1.03,
+        duration: 0.53,
+        ease: "power3.out",
+      },
+      0.18
+    )
+    .to(halo, { opacity: 0.2, duration: 0.65 }, 0.56)
+    .addLabel("charge", 1.34)
+    .to(
+      shell,
+      { "--pack-inflation": 1.85, duration: 0.85, ease: "power2.inOut" },
+      "charge"
+    )
+    .fromTo(
+      seam,
+      { opacity: 0, scaleY: 0.16 },
+      {
+        opacity: 0.95,
+        scaleY: 1,
+        duration: 1.14,
+        ease: "power2.in",
+      },
+      "charge"
+    )
+    .to(
+      pack,
+      {
+        y: -30,
+        z: 48,
+        rotationX: -12,
+        rotationY: 24,
+        rotation: -7,
+        scale: 1.07,
+        duration: 1.08,
+        ease: "sine.inOut",
+      },
+      "charge"
+    )
+    .to(
+      light,
+      { scale: 1.15, opacity: 0.57, duration: 0.38, ease: "power2.in" },
+      "charge+=1.06"
+    )
+    .fromTo(
+      light,
+      { scale: 0.62 },
+      { scale: 1.04, opacity: 0.34, duration: 0.78, ease: "power2.in" },
+      "charge+=0.16"
+    )
+    .to(
+      pack,
+      {
+        keyframes: [
+          { x: -3, rotationY: 19, rotation: -10, duration: 0.07 },
+          { x: 5, rotationY: 29, rotation: -5, duration: 0.06 },
+          { x: -6, rotationY: 20, rotation: -12, duration: 0.05 },
+          { x: 0, rotationY: 23, rotation: -8, duration: 0.04 },
+        ],
+        ease: "none",
+      },
+      "charge+=1.43"
+    )
+    .to(
+      shell,
+      {
+        "--pack-width": 1.09,
+        "--pack-height": 1.04,
+        "--pack-inflation": 3.2,
+        duration: 0.65,
+        ease: "power3.in",
+      },
+      "charge+=1.01"
+    )
+    .to(
+      seam,
+      { opacity: 1, scaleX: 2.2, duration: 0.2, ease: "power3.in" },
+      "charge+=1.46"
+    )
+    .addLabel("burst", "charge+=1.66")
+    .set(shell, { visibility: "hidden" }, "burst")
+    .set([seam, halo], { opacity: 0 }, "burst")
+    .set(pieces, { opacity: 1, scaleX: 1.09, scaleY: 1.04, z: 20 }, "burst")
+    .to(
+      light,
+      { scale: 1.4, opacity: 1, duration: 0.09, ease: "power3.out" },
+      "burst"
+    )
+    .to(
+      light,
+      { scale: 1.8, opacity: 0, duration: 0.54, ease: "power2.out" },
+      "burst+=0.09"
+    )
+    .to(pieces, { opacity: 0, duration: 0.42 }, "burst+=0.24")
+    .set(sparks, { opacity: 1 }, "burst")
+    .to(
+      sparks,
+      {
+        x: (index) => Math.cos(index * 2.4) * (100 + (index % 4) * 44),
+        y: (index) => Math.sin(index * 2.4) * (85 + (index % 3) * 34),
+        z: (index) => 30 + (index % 5) * 34,
+        rotate: (index) => index * 47,
+        scale: 0.2,
+        opacity: 0,
+        duration: 0.62,
+        stagger: { amount: 0.1 },
+        ease: "power2.out",
+      },
+      "burst"
+    )
+
+  pieces.forEach((piece, index) => {
+    timeline.to(
+      piece,
+      {
+        ...trajectories[index],
+        scale: 0.72,
+        duration: 0.66,
+        ease: "power2.out",
+      },
+      "burst"
+    )
   })
 }
 
