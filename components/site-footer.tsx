@@ -1,15 +1,27 @@
 import Link from "next/link"
 
-export function SiteFooter() {
+export function SiteFooter({ english = false }: { english?: boolean }) {
   return (
-    <footer className="shell site-footer">
-      <Link href="/" className="wordmark" aria-label="Кажи виц, почетна">
-        кажи<span>виц</span>
+    <footer className="shell site-footer" lang={english ? "en" : undefined}>
+      <Link
+        href="/"
+        className="wordmark"
+        aria-label={english ? "Kazhivic home" : "Кажи виц, почетна"}
+      >
+        {english ? (
+          "kazhivic"
+        ) : (
+          <>
+            кажи<span>виц</span>
+          </>
+        )}
         <b>.</b>
       </Link>
-      <span>Македонски хумор · 18+</span>
+      <span>
+        {english ? "Macedonian humor · 18+" : "Македонски хумор · 18+"}
+      </span>
       <Link href="/vicevi/" className="footer-jokes">
-        Вицеви
+        {english ? "Jokes" : "Вицеви"}
       </Link>
     </footer>
   )

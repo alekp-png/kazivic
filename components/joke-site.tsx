@@ -1,7 +1,6 @@
 "use client"
 
 import gsap from "gsap"
-import Image from "next/image"
 import Link from "next/link"
 import {
   Check,
@@ -14,17 +13,35 @@ import {
   RotateCcw,
   Sparkle,
   Star,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react"
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
   type PointerEvent,
 } from "react"
+import { flushSync } from "react-dom"
+import {
+  animateCaptionWord,
+  animateCardWindup,
+  MotionJokeCopy,
+  revealSpeed,
+} from "@/components/joke-motion"
+import { PackArtwork } from "@/components/pack-artwork"
+import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
+import {
+  registerRevealAdjust,
+  runRevealInspection,
+  type RevealAdjustment,
+  type RevealInspection,
+} from "@/components/reveal-adjust"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -58,14 +75,36 @@ import {
   subscribeCatalog,
 } from "@/lib/joke-catalog"
 import { categories, developmentJoke, jokes, type Joke } from "@/lib/jokes"
+import { getJokeVoice, jokeVoice } from "@/lib/joke-voice"
 
 const archiveJokes = repeatDraws ? [developmentJoke, ...jokes] : jokes
 
 const versionBase = process.env.NEXT_PUBLIC_KAZIVIC_VERSION_BASE ?? ""
+const draftPreview = process.env.NEXT_PUBLIC_KAZIVIC_VERSION === "draft"
 
-const sparks = Array.from({ length: 30 }, (_, index) => index)
+const setupWordDuration = 0.2 + 0.2 * revealSpeed
+const punchlinePause = 0.5
+const readingHold = 3
+const cardArrivalOffset = 0.16
+const cardArrivalDuration = 0.52
 
 const emptyDraft: Draft = { text: "", category: "" }
+
+function findDrawnJoke(game: ReturnType<typeof readGame>, day: string) {
+  const opening = game.openings.findLast(
+    (entry) =>
+      entry.day === day && (!repeatDraws || entry.slug === developmentJoke.slug)
+  )
+  return archiveJokes.find((entry) => entry.slug === opening?.slug)
+}
+
+function inspectionDuration() {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  const handoff = reduced
+    ? 0
+    : (cardArrivalOffset + cardArrivalDuration) / revealSpeed
+  return Math.ceil((jokeVoice.duration + readingHold + handoff) * 100) / 100
+}
 
 export function JokeSite({
   sharedJoke,
@@ -82,6 +121,9 @@ export function JokeSite({
   )
   const [day, setDay] = useState("")
   const [flipping, setFlipping] = useState(false)
+  const [motionJoke, setMotionJoke] = useState<Joke>()
+  const [inspectionJoke, setInspectionJoke] = useState<Joke>()
+  const [muted, setMuted] = useState(false)
   const [showCardBack, setShowCardBack] = useState(true)
   const [sharedOpen, setSharedOpen] = useState(false)
   const [panel, setPanel] = useState<"submit" | "joke" | null>(null)
@@ -91,24 +133,25 @@ export function JokeSite({
   const [panelStatus, setPanelStatus] = useState("")
   const [shareLink, setShareLink] = useState("")
   const flipRef = useRef<HTMLDivElement>(null)
-  const effects = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const inspectionRef = useRef<RevealInspection | null>(null)
+  const audioRef = useRef<HTMLAudioElement>(null)
+  const detachVoiceClock = useRef<(() => void) | null>(null)
+  const motionText = useRef<HTMLDivElement>(null)
   const jokeStart = useRef<HTMLParagraphElement>(null)
   const cardBack = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const timeline = useRef<gsap.core.Timeline | null>(null)
-  const turnCard = useRef<(() => Promise<void>) | null>(null)
+  const turnCard = useRef<(() => Promise<Joke | undefined>) | null>(null)
   const canReplay = repeatDraws && !sharedJoke
-  const opening = game.openings.findLast(
-    (entry) =>
-      entry.day === day && (!canReplay || entry.slug === developmentJoke.slug)
-  )
   const savedJoke = sharedJoke
     ? sharedOpen
       ? sharedJoke
       : undefined
-    : archiveJokes.find((entry) => entry.slug === opening?.slug)
+    : findDrawnJoke(game, day)
   const revealedJoke = savedJoke && getJokeText(savedJoke, catalog)
-  const visibleJoke = showCardBack ? undefined : revealedJoke
+  const visibleJoke =
+    inspectionJoke ?? (showCardBack ? undefined : revealedJoke)
   const archive = [
     ...new Set(game.openings.map((entry) => entry.slug).reverse()),
   ].flatMap((slug) =>
@@ -119,8 +162,71 @@ export function JokeSite({
   const points = Object.keys(game.ratings).length
   const canFlip = Boolean(sharedJoke || day) && !flipping
   const canDraw = canFlip && (!revealedJoke || canReplay)
+  const onTimelineAdjust = useEffectEvent((adjustment: RevealAdjustment) => {
+    const existing = inspectionRef.current
+    if (adjustment.kind === "reset") {
+      if (existing) finishFlip()
+      return
+    }
+    if (!existing && !canFlip) return
+
+    const review = existing ?? {
+      time: 0,
+      playing: false,
+      rate: 0.5,
+      seekPending: true,
+    }
+    if (adjustment.kind === "seek") {
+      review.time = adjustment.seconds
+      review.seekPending = true
+    } else if (adjustment.kind === "play") {
+      review.playing = adjustment.playing
+      if (review.playing && review.time >= inspectionDuration() - 0.01) {
+        review.time = 0
+        review.seekPending = true
+      }
+    } else {
+      review.rate = adjustment.rate
+    }
+
+    if (existing) {
+      existing.apply?.()
+      return
+    }
+    const joke = getJokeText(developmentJoke, readCatalog())
+    if (!getJokeVoice(joke)) return
+    inspectionRef.current = review
+    animateFlip(
+      () => {
+        setInspectionJoke(joke)
+        return joke
+      },
+      1,
+      joke,
+      review
+    )
+  })
 
   useEffect(() => {
+    const stage = stageRef.current
+    const card = flipRef.current
+    if (!draftPreview || !canReplay || !stage || !card) return
+    return registerRevealAdjust(
+      stage,
+      card,
+      inspectionDuration(),
+      onTimelineAdjust
+    )
+  }, [canReplay])
+
+  useEffect(() => {
+    const audio = audioRef.current
+    try {
+      if (audio)
+        audio.muted = localStorage.getItem("kazivic:mute-voice") === "true"
+    } catch {
+      // The mute control works without browser storage.
+    }
     const updateDay = () => setDay(skopjeDay())
     updateDay()
     const timer = window.setInterval(updateDay, 1000)
@@ -128,7 +234,11 @@ export function JokeSite({
     return () => {
       window.clearInterval(timer)
       window.removeEventListener("focus", updateDay)
+      audio?.pause()
+      detachVoiceClock.current?.()
       timeline.current?.kill()
+      timeline.current = null
+      turnCard.current = null
     }
   }, [])
 
@@ -151,23 +261,27 @@ export function JokeSite({
     event.currentTarget.style.removeProperty("--tilt-y")
   }
 
-  function stopFlip() {
+  function stopFlip(continueAudio = false) {
+    detachVoiceClock.current?.()
+    if (!continueAudio) audioRef.current?.pause()
     timeline.current?.kill()
     timeline.current = null
     if (flipRef.current)
       gsap.set(flipRef.current, { clearProps: "transform,opacity" })
-    if (effects.current)
-      gsap.set(effects.current.children, { clearProps: "transform,opacity" })
   }
 
   async function reveal() {
     try {
+      let joke = sharedJoke
       if (sharedJoke) {
         setSharedOpen(true)
       } else {
         await openDailyCard()
-        setDay(skopjeDay())
+        const today = skopjeDay()
+        setDay(today)
+        joke = findDrawnJoke(readGame(), today)
       }
+      return joke && getJokeText(joke, readCatalog())
     } catch {
       setStatus("Не успеа отворањето. Пробај пак.")
       return
@@ -176,121 +290,223 @@ export function JokeSite({
     }
   }
 
-  function finishFlip() {
-    stopFlip()
+  function finishFlip(continueAudio = false) {
+    stopFlip(continueAudio)
+    const inspected = inspectionRef.current
+    inspectionRef.current = null
     turnCard.current = null
+    setMotionJoke(undefined)
+    setInspectionJoke(undefined)
     setFlipping(false)
+    if (inspected) return
     window.requestAnimationFrame(() =>
       (cardBack.current ?? jokeStart.current)?.focus({ preventScroll: true })
     )
   }
 
-  function animateFlip(turn: () => void | Promise<void>, direction = 1) {
+  function animateFlip(
+    turn: () => Joke | undefined | Promise<Joke | undefined>,
+    direction = 1,
+    expectedJoke?: Joke,
+    inspection?: RevealInspection
+  ) {
     const node = flipRef.current
     if (!canFlip || !node || turnCard.current) return
 
-    let task: Promise<void> | undefined
+    let task: Promise<Joke | undefined> | undefined
     const turnOnce = () => (task ??= Promise.resolve().then(turn))
     turnCard.current = turnOnce
     setFlipping(true)
 
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches
+    const audio = getJokeVoice(expectedJoke) && audioRef.current
+    let playback: Promise<boolean> | undefined
+    if (audio && !inspection) {
+      audio.playbackRate = 1
+      audio.currentTime = 0
+      playback = audio.play().then(
+        () => true,
+        () => false
+      )
+    } else {
+      audioRef.current?.pause()
+    }
+
+    if (reduced && !audio) {
       void turnOnce().finally(finishFlip)
       return
     }
 
     const opening = direction === 1
-    const aura = effects.current?.querySelector(".reveal-aura")
-    const ring = effects.current?.querySelector(".reveal-ring")
-    const particles = effects.current?.querySelectorAll(".reveal-spark")
     const windup = gsap.timeline()
     timeline.current = windup
 
-    if (opening) {
-      windup.to(node, {
-        y: 8,
-        scale: 0.96,
-        rotateZ: -4,
-        duration: 0.22,
-        ease: "power2.inOut",
-      })
-      if (aura)
-        windup.fromTo(
-          aura,
-          { opacity: 0, scale: 0.65 },
-          { opacity: 0.36, scale: 1, duration: 0.42 },
-          0
-        )
-      windup.to(
-        node,
-        {
-          keyframes: [
-            { x: -9, rotateZ: -7 },
-            { x: 9, rotateZ: 7 },
-            { x: -7, rotateZ: -5 },
-            { x: 5, rotateZ: 3 },
-            { x: 0, rotateZ: 0 },
-          ],
-          duration: 0.24,
-        },
-        0.22
-      )
+    if (opening && !reduced && !inspection) {
+      animateCardWindup(windup, node)
     }
 
     windup.to(node, {
       rotateY: 90 * direction,
       scale: 0.9,
       y: opening ? -12 : 0,
-      duration: opening ? 0.23 : 0.22,
+      duration: reduced || inspection ? 0 : opening ? 0.14 : 0.22,
       ease: "power3.in",
       onComplete: () => {
-        void turnOnce().finally(() => {
+        void turnOnce().then((joke) => {
           if (turnCard.current !== turnOnce || !timeline.current) return
-          const arrival = gsap.timeline({ onComplete: finishFlip }).fromTo(
-            node,
-            { rotateY: -90 * direction, y: opening ? -12 : 0, scale: 0.9 },
-            {
-              rotateY: 0,
-              y: 0,
-              scale: 1,
-              duration: opening ? 0.68 : 0.34,
-              ease: "back.out(1.9)",
-            }
-          )
+          const voice = getJokeVoice(joke)
+          const arrival = gsap.timeline({
+            paused: Boolean(voice),
+            onComplete:
+              inspection && voice
+                ? undefined
+                : () => finishFlip(Boolean(voice)),
+          })
           timeline.current = arrival
 
-          if (!opening) return
-          if (aura)
+          if (!joke) {
             arrival.fromTo(
-              aura,
-              { opacity: 0.96, scale: 1.12 },
-              { opacity: 0, scale: 1.95, duration: 0.7, ease: "power2.out" },
-              0
-            )
-          if (ring)
-            arrival.fromTo(
-              ring,
-              { opacity: 0.95, scale: 0.36 },
-              { opacity: 0, scale: 1.86, duration: 0.66, ease: "power2.out" },
-              0
-            )
-          if (particles?.length) {
-            arrival.fromTo(
-              particles,
-              { opacity: 0.95, x: 0, y: 0, scale: 0.65 },
+              node,
+              { rotateY: -90 * direction, scale: 0.9 },
               {
-                x: (index) =>
-                  Math.cos(index * 2.39996) * (104 + (index % 5) * 21),
-                y: (index) =>
-                  Math.sin(index * 2.39996) * (96 + (index % 5) * 19),
-                rotation: (index) => index * 31,
-                scale: 0.2,
-                opacity: 0,
-                duration: 0.74,
+                rotateY: 0,
+                y: 0,
+                scale: 1,
+                duration: 0.34,
+                ease: "back.out(1.9)",
+              }
+            )
+            return
+          }
+
+          gsap.set(node, { opacity: 0, rotateY: 0, y: 0, scale: 1 })
+          flushSync(() => setMotionJoke(joke))
+          const text = motionText.current
+          const punch = text?.querySelector(".motion-punch")
+          if (!text || !punch) {
+            finishFlip()
+            return
+          }
+
+          const setup = text.querySelectorAll(".motion-setup .motion-word")
+          const words = punch.querySelectorAll(".motion-word")
+          arrival.timeScale(revealSpeed)
+          if (voice) {
+            const subtitleWords = [...setup, ...words]
+            voice.cues.forEach((cue, index) => {
+              animateCaptionWord(arrival, subtitleWords[index], cue, reduced)
+            })
+          } else if (setup.length) {
+            arrival.fromTo(
+              setup,
+              { opacity: 0, y: 16, scale: 0.86, filter: "blur(4px)" },
+              {
+                opacity: 1,
+                y: 0,
+                scale: 1,
+                filter: "blur(0px)",
+                duration: setupWordDuration,
+                stagger: { amount: 0.3 },
                 ease: "power3.out",
               },
-              0.02
+              0
             )
+          }
+          if (!voice) {
+            arrival
+              .addLabel(
+                "punchline",
+                arrival.duration() + punchlinePause * revealSpeed
+              )
+              .fromTo(
+                words,
+                { opacity: 0, y: 14 },
+                {
+                  opacity: 1,
+                  y: 0,
+                  duration: 0.16,
+                  stagger: { amount: 0.14 },
+                  ease: "power3.out",
+                },
+                "punchline"
+              )
+          }
+          arrival.addLabel(
+            "land",
+            Math.max(arrival.duration(), (voice?.duration ?? 0) * revealSpeed) +
+              readingHold * revealSpeed
+          )
+          if (reduced) {
+            arrival
+              .set(text, { opacity: 0 }, "land")
+              .set(node, { opacity: 1 }, "land")
+          } else {
+            arrival
+              .to(
+                text,
+                {
+                  scale: 0.52,
+                  y: () => {
+                    const target = node
+                      .querySelector(".joke-copy")
+                      ?.getBoundingClientRect()
+                    const source = text.getBoundingClientRect()
+                    return target
+                      ? target.top +
+                          target.height / 2 -
+                          source.top -
+                          source.height / 2
+                      : 0
+                  },
+                  opacity: 0,
+                  duration: 0.64,
+                  ease: "power2.inOut",
+                },
+                "land"
+              )
+              .fromTo(
+                node,
+                { opacity: 0, scale: 0.93 },
+                {
+                  opacity: 1,
+                  scale: 1,
+                  duration: cardArrivalDuration,
+                  ease: "power2.out",
+                },
+                `land+=${cardArrivalOffset}`
+              )
+          }
+
+          if (inspection && voice) {
+            detachVoiceClock.current = runRevealInspection(
+              inspection,
+              arrival,
+              revealSpeed,
+              audio ?? null
+            )
+          } else if (voice) {
+            void (playback ?? Promise.resolve(false)).then((playing) => {
+              if (timeline.current !== arrival) return
+              if (!audio || !playing) {
+                arrival.play()
+                return
+              }
+              const syncAudio = () => {
+                arrival.time(audio.currentTime * revealSpeed)
+                if (audio.ended || audio.paused || audio.error) {
+                  detachVoiceClock.current?.()
+                  arrival.play()
+                }
+              }
+              detachVoiceClock.current = () => {
+                gsap.ticker.remove(syncAudio)
+                detachVoiceClock.current = null
+              }
+              gsap.ticker.add(syncAudio)
+              syncAudio()
+            })
           }
         })
       },
@@ -302,7 +518,8 @@ export function JokeSite({
     setStatus("")
     setShareLink("")
     setShowCardBack(Boolean(revealedJoke))
-    animateFlip(reveal)
+    const expectedJoke = sharedJoke ?? (canReplay ? developmentJoke : undefined)
+    animateFlip(reveal, 1, expectedJoke && getJokeText(expectedJoke, catalog))
   }
 
   function toggleCard() {
@@ -311,7 +528,14 @@ export function JokeSite({
       return
     }
     const closing = Boolean(visibleJoke)
-    animateFlip(() => setShowCardBack(closing), closing ? -1 : 1)
+    animateFlip(
+      () => {
+        setShowCardBack(closing)
+        return closing ? undefined : revealedJoke
+      },
+      closing ? -1 : 1,
+      closing ? undefined : revealedJoke
+    )
   }
 
   function skipFlip() {
@@ -319,6 +543,17 @@ export function JokeSite({
     if (!turn) return
     stopFlip()
     void turn().finally(finishFlip)
+  }
+
+  function toggleMute() {
+    const audio = audioRef.current
+    if (!audio) return
+    audio.muted = !audio.muted
+    try {
+      localStorage.setItem("kazivic:mute-voice", String(audio.muted))
+    } catch {
+      // The mute control works without browser storage.
+    }
   }
 
   async function vote(joke: Joke, value: number, inPanel: boolean) {
@@ -455,22 +690,25 @@ export function JokeSite({
       <a className="skip-link" href="#main">
         {collection ? "Прескокни до колекцијата" : "Прескокни до вицот"}
       </a>
-      <header className="site-header shell">
-        <Link href="/" className="wordmark" aria-label="Кажи виц, почетна">
-          кажи<span>виц</span>
-          <b>.</b>
-        </Link>
-        <nav aria-label="Главна навигација" className="nav">
-          <Link
-            href="/"
-            aria-current={sharedJoke || collection ? undefined : "page"}
-          >
-            Дневен виц
-          </Link>
-          <Link href="/shtek/" aria-current={collection ? "page" : undefined}>
-            Штек
-          </Link>
-        </nav>
+      <SiteHeader
+        current={collection ? "/shtek/" : sharedJoke ? undefined : "/"}
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={muted ? "Вклучи звук" : "Исклучи звук"}
+          title={muted ? "Вклучи звук" : "Исклучи звук"}
+          onClick={toggleMute}
+        >
+          {muted ? <VolumeX /> : <Volume2 />}
+        </Button>
+        <audio
+          ref={audioRef}
+          src={`${versionBase}/${jokeVoice.file}`}
+          preload="auto"
+          onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
+        />
         {collection && (
           <Button
             type="button"
@@ -482,7 +720,7 @@ export function JokeSite({
             <PenLine /> <span>Кажи виц</span>
           </Button>
         )}
-      </header>
+      </SiteHeader>
 
       <main id="main" className="shell">
         {!collection && (
@@ -507,17 +745,20 @@ export function JokeSite({
 
             <div
               className="hero-stage"
+              ref={stageRef}
               onPointerMove={tiltCard}
               onPointerLeave={resetTilt}
             >
               <span className="stage-grid" aria-hidden="true" />
-              <div className="reveal-effects" ref={effects} aria-hidden="true">
-                <span className="reveal-aura" />
-                <span className="reveal-ring" />
-                {sparks.map((index) => (
-                  <span className="reveal-spark" key={index} />
-                ))}
-              </div>
+              {motionJoke && (
+                <div
+                  className="motion-joke"
+                  ref={motionText}
+                  aria-hidden="true"
+                >
+                  <MotionJokeCopy joke={motionJoke} />
+                </div>
+              )}
               <div className="card-tilt" data-idle={!visibleJoke && !flipping}>
                 <div className="deck">
                   <div className="card-motion" ref={flipRef}>
@@ -525,6 +766,7 @@ export function JokeSite({
                       <Card
                         className="card-face joke-card"
                         data-testid="revealed-card"
+                        aria-hidden={flipping || undefined}
                       >
                         <button
                           type="button"
@@ -551,25 +793,7 @@ export function JokeSite({
                         }
                         onClick={toggleCard}
                       >
-                        <span className="card-frame" aria-hidden="true" />
-                        <span className="card-top" aria-hidden="true">
-                          <Sparkle /> КВ
-                        </span>
-                        <Image
-                          className="card-art"
-                          src={`${versionBase}/card-smile.webp`}
-                          alt=""
-                          width={768}
-                          height={768}
-                          preload
-                          draggable={false}
-                        />
-                        <span className="card-label" aria-hidden="true">
-                          каживиц.
-                        </span>
-                        <span className="card-bottom" aria-hidden="true">
-                          <Sparkle /> КВ
-                        </span>
+                        <PackArtwork preload />
                       </button>
                     )}
                   </div>
@@ -578,8 +802,11 @@ export function JokeSite({
             </div>
             {(visibleJoke || flipping || (canReplay && revealedJoke)) && (
               <div className="card-feedback">
-                {visibleJoke && !sharedJoke && actions(visibleJoke)}
-                {visibleJoke && sharedJoke && (
+                {visibleJoke &&
+                  !flipping &&
+                  !sharedJoke &&
+                  actions(visibleJoke)}
+                {visibleJoke && !flipping && sharedJoke && (
                   <Button
                     variant="link"
                     nativeButton={false}
@@ -599,7 +826,7 @@ export function JokeSite({
                     Отвори нова карта
                   </Button>
                 )}
-                {flipping && (
+                {flipping && !inspectionJoke && (
                   <Button
                     type="button"
                     variant="link"

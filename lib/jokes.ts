@@ -16,7 +16,10 @@ export type Joke = {
 export const developmentJoke: Joke = {
   slug: "recycle-bin-test",
   category: "Дијалект",
-  lines: ["Што праи циган кога пали компјутер?", "- Буричка у Recycle Bin."],
+  lines: [
+    "Баки, што праи циган кога пали компјутер?",
+    "- Буричка у Recycle Bin.",
+  ],
 }
 
 export const jokes: readonly Joke[] = [

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { Metadata } from "next"
-import Link from "next/link"
+import { SiteHeader } from "@/components/site-header"
 import { JokeEditor } from "@/components/joke-editor"
 import { SiteFooter } from "@/components/site-footer"
 import { parseJokeCollection } from "@/lib/joke-catalog"
@@ -15,16 +15,7 @@ export default async function JokesPage() {
   )
   return (
     <>
-      <header className="site-header shell">
-        <Link href="/" className="wordmark" aria-label="Кажи виц, почетна">
-          кажи<span>виц</span>
-          <b>.</b>
-        </Link>
-        <nav className="nav" aria-label="Главна навигација">
-          <Link href="/">Дневен виц</Link>
-          <Link href="/shtek/">Штек</Link>
-        </nav>
-      </header>
+      <SiteHeader />
       <main className="shell">
         <JokeEditor entries={parseJokeCollection(markdown)} />
       </main>
