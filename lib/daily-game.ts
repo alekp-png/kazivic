@@ -1,7 +1,7 @@
 import { readCatalog } from "./joke-catalog"
-import { developmentJoke, jokes } from "./jokes"
+import { developmentJoke, jokes, marathonJoke } from "./jokes"
 
-type Opening = { day: string; slug: string }
+type Opening = { day: string; slug: string; stashNotice?: "new" | "seen" }
 export type Game = {
   openings: Opening[]
   ratings: Record<string, number>
@@ -9,6 +9,7 @@ export type Game = {
 export type Draft = { text: string; category: string }
 
 export const repeatDraws = process.env.NEXT_PUBLIC_KAZIVIC_PREVIEW === "true"
+export const previewDeck = [marathonJoke, developmentJoke]
 
 const storageKey = "kazivic:game:v2"
 const draftKey = "kazivic:draft:v2"
@@ -83,19 +84,28 @@ async function changeGame(update: (game: Game) => Game) {
   }
 }
 
+export function nextPreviewJoke(game: Game, day: string) {
+  const latest = game.openings.findLast(
+    (opening) => opening.day === day && previewDeck.some(({ slug }) => slug === opening.slug)
+  )
+  return latest?.slug === marathonJoke.slug ? developmentJoke : marathonJoke
+}
+
 export function openDailyCard() {
   return changeGame((game) => {
     const day = skopjeDay()
     const today = game.openings.filter((opening) => opening.day === day)
     if (today.length && !repeatDraws) return game
+    if (repeatDraws) {
+      const { slug } = nextPreviewJoke(game, day)
+      return { ...game, openings: [...game.openings, { day, slug }] }
+    }
 
     // Cycle through unseen cards first and avoid immediate repeats when the deck runs out.
     const seen = new Set(today.map((opening) => opening.slug))
     const last = today.at(-1)?.slug
     const catalog = readCatalog()
-    const available = repeatDraws
-      ? [developmentJoke]
-      : jokes.filter((joke) => !catalog[joke.slug]?.deleted)
+    const available = jokes.filter((joke) => !catalog[joke.slug]?.deleted)
     const unseen = available.filter((joke) => !seen.has(joke.slug))
     const pool = unseen.length
       ? unseen
@@ -103,6 +113,32 @@ export function openDailyCard() {
     const slate = pool[Math.floor(Math.random() * pool.length)] ?? available[0]
     if (!slate) throw new Error("No jokes are available in the deck.")
     return { ...game, openings: [...game.openings, { day, slug: slate.slug }] }
+  })
+}
+
+export function readStashUnread() {
+  return readGame().openings.filter((opening) => opening.stashNotice === "new").length
+}
+
+export function notifyStashArrival(index: number) {
+  return changeGame((game) => {
+    const opening = game.openings[index]
+    if (!opening || opening.stashNotice === "new") return game
+    const openings = game.openings.slice()
+    openings[index] = { ...opening, stashNotice: "new" }
+    return { ...game, openings }
+  })
+}
+
+export function markStashSeen() {
+  return changeGame((game) => {
+    if (!game.openings.some((opening) => opening.stashNotice === "new")) return game
+    return {
+      ...game,
+      openings: game.openings.map((opening) =>
+        opening.stashNotice === "new" ? { ...opening, stashNotice: "seen" } : opening
+      ),
+    }
   })
 }
 

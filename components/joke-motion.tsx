@@ -3,7 +3,6 @@ import { getJokeVoice, type JokeVoiceCue } from "@/lib/joke-voice"
 import type { Joke } from "@/lib/jokes"
 
 export const revealSpeed = 0.6
-const packOpeningSpeed = 1.7
 const captionLeadSeconds = 0.025
 
 export function animateCardWindup(
@@ -29,6 +28,8 @@ export function animateCardWindup(
     duration: 0.18,
   })
 }
+
+const packOpeningSpeed = 1.7
 
 export function animatePackBurst(
   timeline: gsap.core.Timeline,

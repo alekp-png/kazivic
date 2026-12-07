@@ -34,6 +34,7 @@ import { PackArtwork } from "@/components/pack-artwork"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { undiscoveredCardbacks } from "@/lib/undiscovered-cardbacks"
 
 const sections = [
   ["colors", "Colors"],
@@ -42,6 +43,7 @@ const sections = [
   ["buttons", "Buttons"],
   ["icons", "Icons"],
   ["cards", "Cards & badges"],
+  ["cardbacks-undiscovered", "Cardbacks Undiscovered"],
   ["motion", "Animations"],
 ] as const
 
@@ -66,12 +68,12 @@ const palette = [
 const spacing = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16]
 
 const typeSamples = [
-  ["hero", "Display heading", "64 px · 760", "Open a joke."],
+  ["hero", "Display heading", "64 px · 700", "Open a joke."],
   ["heading", "Section heading", "40 px · 700", "Jokes"],
-  ["wordmark", "Wordmark", "24 px · 750", "kazhivic."],
+  ["wordmark", "Wordmark", "24 px · 700", "kazhivic."],
   ["joke", "Card copy", "18 px · 400", "Know a better one? Tell it."],
   ["body", "Body text", "16 px · 400", "One card a day."],
-  ["detail", "Labels and navigation", "14 px · 500", "Daily joke"],
+  ["detail", "Labels and navigation", "14 px · 700", "Daily joke"],
   ["mono", "Code values", "Geist Mono", "--spacing: 0.25rem"],
 ] as const
 
@@ -173,7 +175,8 @@ function Typography() {
     <>
       <h2>Typography</h2>
       <p className="design-description">
-        Inter for interface text and Cyrillic. Geist Mono for code values.
+        Fira Sans Bold with −2% letter spacing for headings and interface
+        labels. Fira Sans Regular for longer copy. Geist Mono for code values.
       </p>
       <ul className="design-type-list">
         {typeSamples.map(([role, label, size, text]) => (
@@ -295,6 +298,26 @@ function Cards() {
         <li>
           <Badge variant="destructive">18+</Badge>
         </li>
+      </ul>
+    </>
+  )
+}
+
+function UndiscoveredCardbacks() {
+  return (
+    <>
+      <h2>Cardbacks Undiscovered</h2>
+      <ul className="design-cardback-grid">
+        {undiscoveredCardbacks.map(({ artwork, label }) => (
+          <li key={artwork}>
+            <figure>
+              <div className="card-face card-back">
+                <PackArtwork artwork={artwork} />
+              </div>
+              <figcaption>{label}</figcaption>
+            </figure>
+          </li>
+        ))}
       </ul>
     </>
   )
@@ -661,6 +684,9 @@ export function DesignSystem() {
       </Tabs.Panel>
       <Tabs.Panel className="design-panel" value="cards">
         <Cards />
+      </Tabs.Panel>
+      <Tabs.Panel className="design-panel" value="cardbacks-undiscovered">
+        <UndiscoveredCardbacks />
       </Tabs.Panel>
       <Tabs.Panel className="design-panel" value="motion">
         <Motion />

@@ -11,6 +11,7 @@ export type Joke = {
   category: (typeof categories)[number]
   lines: readonly string[]
   warning?: "Црн хумор" | "18+"
+  collectible?: { title: string; artwork: string }
 }
 
 export const developmentJoke: Joke = {
@@ -22,7 +23,18 @@ export const developmentJoke: Joke = {
   ],
 }
 
+export const marathonJoke: Joke = {
+  slug: "marathon",
+  category: "Фора",
+  lines: ["Што праи дебела женска на маратон?", "- Ги јаде на старт!"],
+  collectible: {
+    title: "Дебела Жена\nна Маратон",
+    artwork: "/marathon-card.webp",
+  },
+}
+
 export const jokes: readonly Joke[] = [
+  marathonJoke,
   {
     slug: "mars",
     category: "Фора",

@@ -10,7 +10,8 @@
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
-    "preview:build": "node scripts/build-preview.mjs"
+    "preview:build": "node scripts/build-preview.mjs",
+    "preview:serve": "pnpm dlx http-server@14.1.1 out -a 127.0.0.1 -p 3002 -c-1 --silent"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

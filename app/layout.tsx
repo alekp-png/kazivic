@@ -1,16 +1,27 @@
 import type { Metadata } from "next"
-import { Geist_Mono, Inter } from "next/font/google"
+import { Geist_Mono } from "next/font/google"
+import localFont from "next/font/local"
+import { CardAnimationSwitcher } from "@/components/card-animation-switcher"
+import { CardDesignSwitcher } from "@/components/card-design-switcher"
 import { VersionSwitcher } from "@/components/version-switcher"
 
 import "./globals.css"
+import "./navigation.css"
+import "./card-designs.css"
+import "./card-animations.css"
 
-const inter = Inter({
-  subsets: ["latin", "cyrillic"],
-  variable: "--font-sans",
-})
 const mono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
+})
+const firaFallback = localFont({
+  src: [
+    { path: "./fonts/FiraSans-Regular.ttf", weight: "400" },
+    { path: "./fonts/FiraSans-Bold.ttf", weight: "700" },
+  ],
+  variable: "--font-fira-local",
+  preload: false,
+  adjustFontFallback: false,
 })
 
 export const metadata: Metadata = {
@@ -25,9 +36,22 @@ export default function RootLayout({
 }) {
   const version = process.env.NEXT_PUBLIC_KAZIVIC_VERSION
   return (
-    <html lang="mk" className={`dark ${inter.variable} ${mono.variable}`}>
+    <html
+      lang="mk"
+      className={`dark ${mono.variable} ${firaFallback.variable}`}
+      data-scroll-behavior="smooth"
+    >
+      <head>
+        <link rel="stylesheet" href="https://use.typekit.net/jtf2vma.css" />
+      </head>
       <body>
         {children}
+        {version && !process.env.NEXT_PUBLIC_KAZIVIC_VERSION_BASE && (
+          <>
+            <CardAnimationSwitcher />
+            <CardDesignSwitcher />
+          </>
+        )}
         {version && <VersionSwitcher active={version} />}
       </body>
     </html>
