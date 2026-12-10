@@ -1,17 +1,13 @@
 "use client"
 
 import { useLayoutEffect, useRef, type ReactNode } from "react"
-import { CollectedCardArtwork, PackArtwork } from "@/components/pack-artwork"
-import type { Joke } from "@/lib/jokes"
 
-export function CollectionCardBack({
-  artwork,
-  collectible,
+export function CollectionCardFlight({
+  face,
   origin,
   children,
 }: {
-  artwork: string
-  collectible?: Joke["collectible"]
+  face: ReactNode
   origin: DOMRectReadOnly
   children?: ReactNode
 }) {
@@ -47,13 +43,7 @@ export function CollectionCardBack({
   return (
     <>
       <div className="collection-card-flight" ref={flightRef}>
-        <div className={`card-face card-back collection-card-side${collectible ? " collected-card-back" : ""}`}>
-          {collectible ? (
-            <CollectedCardArtwork collectible={collectible} />
-          ) : (
-            <PackArtwork artwork={artwork} />
-          )}
-        </div>
+        {face}
       </div>
       {children && <div className="collection-card-actions">{children}</div>}
     </>

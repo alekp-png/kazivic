@@ -1,4 +1,5 @@
 import type gsap from "gsap"
+import type { CardTilt } from "@/lib/card-tilt"
 import { getJokeVoice, type JokeVoiceCue } from "@/lib/joke-voice"
 import type { Joke } from "@/lib/jokes"
 
@@ -30,6 +31,137 @@ export function animateCardWindup(
 }
 
 const packOpeningSpeed = 1.7
+export function animateViewportBurst(
+  timeline: gsap.core.Timeline,
+  pack: HTMLElement,
+  swellDuration: number,
+  swellStart: number,
+  innerCard?: {
+    host: HTMLElement
+    tilt?: CardTilt
+    tiltSettle?: { hold: number; duration: number }
+    swellMultiplier?: number
+  }
+) {
+  const shell = pack.querySelector(".pack-shell")
+  const pieces = pack.querySelectorAll<HTMLElement>(".pack-piece")
+  if (!shell || !pieces.length) return
+
+  const bounds = pack.getBoundingClientRect()
+  const centerX = bounds.left + bounds.width / 2
+  const centerY = bounds.top + bounds.height / 2
+  const clearance = Math.hypot(bounds.width, bounds.height)
+  const tilt = innerCard?.tilt
+  // Map viewport directions into the tilted pack's local coordinates.
+  const inverseTilt = tilt && new DOMMatrix()
+    .rotateSelf(0, 0, tilt.z)
+    .rotateSelf(0, tilt.y, 0)
+    .rotateSelf(tilt.x, 0, 0)
+    .invertSelf()
+  const exitMargin = inverseTilt ? clearance * 1.25 : clearance
+  const directions = [-145, -35, 145, 35, -90]
+  const surface = pack.querySelector(".pack-surface")
+  const pressureFilter = pack.querySelector(".pack-inflation-filter filter")
+  const displacement = pressureFilter?.querySelector("feDisplacementMap")
+  const pressurePop = Boolean(surface && displacement)
+  const swellMultiplier = innerCard?.swellMultiplier ?? 1
+  const inflatedWidth = pressurePop ? 1 + 0.26 * swellMultiplier : 1.16
+  const inflatedHeight = pressurePop ? 1 + 0.19 * swellMultiplier : 1.13
+
+  if (surface && displacement && pressureFilter) {
+    const filter = `url("#${pressureFilter.id}")`
+    const glow = pack.querySelector(".pack-rarity-glow")
+    if (glow) timeline.set(glow, { "--pack-glow-displacement": filter }, swellStart)
+    timeline
+      .set(surface, { filter }, swellStart)
+      .to(displacement, {
+        attr: { scale: 0.44 * swellMultiplier },
+        duration: swellDuration,
+        ease: "power2.in",
+      }, swellStart)
+  } else {
+    timeline.to(shell, {
+      "--pack-width": inflatedWidth,
+      "--pack-height": inflatedHeight,
+      "--pack-inflation": 2.6,
+      duration: 0.34,
+      ease: "power2.in",
+    })
+  }
+
+  timeline
+    .addLabel("viewport-burst")
+    .set(shell, { visibility: "hidden" }, "viewport-burst")
+    .set(pieces, {
+      opacity: 1,
+      scaleX: inflatedWidth,
+      scaleY: inflatedHeight,
+    }, "viewport-burst")
+
+  pieces.forEach((piece, index) => {
+    const angle = directions[index] * Math.PI / 180
+    const sign = index % 2 === 0 ? 1 : -1
+    const xDirection = Math.cos(angle)
+    const yDirection = Math.sin(angle)
+    const xEdge = xDirection > 0 ? window.innerWidth - centerX : centerX
+    const yEdge = yDirection > 0 ? window.innerHeight - centerY : centerY
+    const distance = Math.min(
+      (xEdge + exitMargin) / Math.abs(xDirection),
+      (yEdge + exitMargin) / Math.abs(yDirection)
+    )
+    if (pressurePop) {
+      // Match the stretched edges at release before each shard starts rotating around its own center.
+      const [originX, originY] = getComputedStyle(piece).transformOrigin
+        .split(" ")
+        .map((value) => Number.parseFloat(value))
+      timeline.set(piece, {
+        x: (originX - piece.offsetWidth / 2) * (inflatedWidth - 1),
+        y: (originY - piece.offsetHeight / 2) * (inflatedHeight - 1),
+      }, "viewport-burst")
+    }
+    const destination = {
+      x: xDirection * distance,
+      y: yDirection * distance,
+      z: sign * (92 + index * 16),
+    }
+    const { x, y, z } = inverseTilt?.transformPoint(destination) ?? destination
+    timeline.to(piece, {
+      x,
+      y,
+      z,
+      rotationX: sign * (220 + index * 35),
+      rotationY: -sign * (260 + index * 42),
+      rotationZ: sign * (175 + index * 31),
+      scale: 1.36,
+      duration: pressurePop ? 1.2 : 1,
+      ease: pressurePop ? "power1.out" : "sine.inOut",
+    }, "viewport-burst")
+  })
+
+  if (innerCard && displacement && pressureFilter) {
+    const { host } = innerCard
+    const settleDuration = 0.4
+    timeline
+      .set(host, { "--pack-face-filter": `url("#${pressureFilter.id}")` }, swellStart)
+      .to(displacement, {
+        attr: { scale: 0 },
+        duration: settleDuration,
+        ease: "power2.out",
+      }, "viewport-burst")
+      .set(host, { "--pack-face-filter": "none" }, `viewport-burst+=${settleDuration}`)
+    if (tilt) {
+      timeline
+        .set(host, {
+          "--pack-face-rotation": `rotateZ(${tilt.z}deg) rotateY(${tilt.y}deg) rotateX(${tilt.x}deg)`,
+        }, "viewport-burst")
+        .to(host, {
+          "--pack-face-rotation": "rotateZ(0deg) rotateY(0deg) rotateX(0deg)",
+          duration: innerCard.tiltSettle?.duration ?? settleDuration,
+          ease: "power2.out",
+        }, `viewport-burst+=${innerCard.tiltSettle?.hold ?? 0}`)
+    }
+  }
+}
 
 export function animatePackBurst(
   timeline: gsap.core.Timeline,

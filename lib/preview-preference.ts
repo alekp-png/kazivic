@@ -4,18 +4,21 @@ const isCurrentPreview = !process.env.NEXT_PUBLIC_KAZIVIC_VERSION_BASE
 
 export function createPreviewPreference<T extends string>(
   storageKey: string,
-  options: readonly { id: T }[],
-  defaultValue: T
+  options: readonly { id: T; aliases?: readonly string[] }[],
+  defaultValue: T,
+  { currentOnly = true }: { currentOnly?: boolean } = {}
 ) {
+  const available = !currentOnly || isCurrentPreview
   const listeners = new Set<() => void>()
   let sessionValue: T | undefined
 
   function read() {
-    if (!isCurrentPreview) return defaultValue
+    if (!available) return defaultValue
     if (sessionValue) return sessionValue
     try {
       const saved = window.localStorage.getItem(storageKey)
-      return options.find(({ id }) => id === saved)?.id ?? defaultValue
+      if (saved === null) return defaultValue
+      return options.find(({ id, aliases }) => id === saved || aliases?.includes(saved))?.id ?? defaultValue
     } catch {
       return defaultValue
     }
@@ -38,7 +41,7 @@ export function createPreviewPreference<T extends string>(
   }
 
   function select(value: T) {
-    if (!isCurrentPreview) return
+    if (!available) return
     try {
       window.localStorage.setItem(storageKey, value)
       sessionValue = undefined
@@ -48,5 +51,5 @@ export function createPreviewPreference<T extends string>(
     listeners.forEach((listener) => listener())
   }
 
-  return { usePreference, select }
+  return { usePreference, select, read }
 }

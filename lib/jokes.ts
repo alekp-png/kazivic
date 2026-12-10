@@ -1,3 +1,5 @@
+import type { CardRarity } from "./card-rarity"
+
 export const categories = [
   "Фора",
   "Дијалект",
@@ -11,7 +13,8 @@ export type Joke = {
   category: (typeof categories)[number]
   lines: readonly string[]
   warning?: "Црн хумор" | "18+"
-  collectible?: { title: string; artwork: string }
+  rarity?: CardRarity
+  centeredFace?: boolean
 }
 
 export const developmentJoke: Joke = {
@@ -27,10 +30,7 @@ export const marathonJoke: Joke = {
   slug: "marathon",
   category: "Фора",
   lines: ["Што праи дебела женска на маратон?", "- Ги јаде на старт!"],
-  collectible: {
-    title: "Дебела Жена\nна Маратон",
-    artwork: "/marathon-card.webp",
-  },
+  centeredFace: true,
 }
 
 export const jokes: readonly Joke[] = [

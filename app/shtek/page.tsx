@@ -1,8 +1,8 @@
 import type { Metadata } from "next"
-import { JokeSite } from "@/components/joke-site"
+import { FavoriteJokes } from "@/components/favorite-jokes"
 
-export const metadata: Metadata = { title: "Штек · Кажи виц" }
+export const metadata: Metadata = { title: "Омилени · Кажи виц" }
 
-export default function CollectionPage() {
-  return <JokeSite collection />
+export default function FavoritesPage() {
+  return <FavoriteJokes />
 }

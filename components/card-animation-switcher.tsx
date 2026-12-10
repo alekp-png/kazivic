@@ -14,7 +14,7 @@ export function CardAnimationSwitcher() {
   return (
     <PreviewOptions
       className="card-animation-widget"
-      label="Card animation"
+      label="Card Animation"
       panelLabel="Card opening animation"
       icon={<Clapperboard aria-hidden="true" />}
       name="card-opening-animation"

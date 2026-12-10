@@ -10,7 +10,7 @@ export function CardDesignSwitcher() {
   return (
     <PreviewOptions
       className="card-design-widget"
-      label="Card design"
+      label="Card Design"
       panelLabel="Revealed card style"
       icon={<Palette aria-hidden="true" />}
       name="revealed-card-design"

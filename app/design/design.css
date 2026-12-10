@@ -134,8 +134,123 @@
 .design-cardback-grid .card-bottom { right: 9%; bottom: 8%; }
 .design-cardback-grid .card-label { bottom: 13%; font-size: .875rem; }
 .design-cardback-grid figcaption { margin-top: .5rem; color: var(--muted-foreground); font-size: .875rem; }
+
+.design-rarity-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+.design-face-options {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.design-face-options button {
+  cursor: pointer;
+}
+.design-face-options button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.design-rarity-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block-start: 1.5rem;
+}
+.design-rarity-grid li { container-type: inline-size; }
+.design-rarity-grid figcaption {
+  margin-top: .5rem;
+  color: var(--muted-foreground);
+  font-size: .875rem;
+  text-align: center;
+}
+.design-rarity-face {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 7.03% / 5.625%;
+  background: #151a1c;
+  box-shadow: inset 0 0 0 max(1px, .39cqw) rgb(77 95 102 / 10%);
+}
+.design-rarity-frame,
+.design-rarity-icon {
+  position: absolute;
+  height: auto;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.design-rarity-frame {
+  inset-block-start: 4.09%;
+  inset-inline-start: 50.04%;
+  width: 90%;
+}
+.design-rarity-frame-tinted {
+  aspect-ratio: 1152 / 1469;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+.design-rarity-icon {
+  inset-block-start: 94.5%;
+  inset-inline-start: 50.02%;
+  width: 6.875%;
+}
+.design-rarity-copy {
+  position: absolute;
+  inset-block-start: 26.125%;
+  inset-inline-start: 48.36%;
+  width: 69.53%;
+  translate: -50% 0;
+  color: white;
+  font-size: 7.03125cqw;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.12;
+  overflow-wrap: break-word;
+  text-align: center;
+}
+.design-rarity-face[data-card-quote] {
+  border-radius: 7.73% / 6.16%;
+  box-shadow: inset 0 0 0 max(1px, .39cqw) rgb(77 95 102 / 15%);
+}
+.design-rarity-face[data-card-quote]::before {
+  position: absolute;
+  inset: 4.05% 5.08%;
+  border: max(1px, .39cqw) solid rgb(77 95 102 / 50%);
+  border-radius: 5.22% / 4.07%;
+  content: "";
+}
+.design-rarity-face[data-card-quote]::after {
+  position: absolute;
+  inset-block-end: 2.36%;
+  inset-inline-start: 54.3%;
+  width: 14.14%;
+  height: 3.92%;
+  translate: -50% 0;
+  background: #151a1c;
+  content: "";
+}
+.design-rarity-face .card-face-quote {
+  position: absolute;
+  inset-block-start: 18.74%;
+  inset-inline-start: 50%;
+  width: 9.14%;
+  translate: -50% 0;
+}
+.design-rarity-face[data-card-quote] .design-rarity-copy {
+  inset-block-start: 30.95%;
+  inset-inline-start: 50%;
+  width: 66.25%;
+}
+.design-rarity-face[data-card-quote] .design-rarity-icon {
+  z-index: 1;
+  inset-block-start: 94.71%;
+  inset-inline-start: 54.3%;
+}
 @media (max-width: 42rem) {
   .design-cardback-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .design-rarity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 29rem) {
   .design-cardback-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

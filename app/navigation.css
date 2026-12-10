@@ -26,6 +26,52 @@ html {
   gap: .5rem;
 }
 
+.site-header-branded {
+  padding-inline: clamp(.5rem, 1.5vw, 1.25rem);
+  padding-block-start: .5rem;
+}
+
+.site-header-branded .site-header-inner {
+  min-height: calc(var(--site-header-height) - .5rem);
+  border-block-end: 1px solid var(--border);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: inherit;
+}
+
+.site-header-branded .wordmark {
+  justify-self: start;
+  text-transform: uppercase;
+}
+
+.site-header-branded .nav {
+  gap: clamp(.125rem, 1.1vw, 1rem);
+  padding: 0;
+  background: transparent;
+}
+
+.site-header-branded .nav > a {
+  border-radius: 999px;
+  color: var(--foreground);
+  text-transform: uppercase;
+}
+
+.site-header-branded .nav > a:hover {
+  background: var(--muted);
+}
+
+.site-header-branded .nav > a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.site-header-branded .site-header-actions button {
+  border-radius: 999px;
+}
+
+.site-header-branded .site-login {
+  opacity: .7;
+}
+
 .skip-link {
   z-index: 25;
 }
@@ -53,5 +99,20 @@ html {
   .site-header-inner > .nav {
     grid-area: navigation;
     justify-self: center;
+  }
+
+  .site-header-branded .nav {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .site-header-branded .nav > a {
+    padding-inline: .375rem;
+  }
+}
+
+@media (max-width: 24rem) {
+  .site-header-branded .nav > a {
+    padding-inline: .25rem;
   }
 }

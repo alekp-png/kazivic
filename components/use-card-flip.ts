@@ -7,9 +7,13 @@ import {
   animateCaptionWord,
   animateCardWindup,
   animatePackBurst,
+  animateViewportBurst,
   revealSpeed,
 } from "@/components/joke-motion"
-import type { CardAnimation } from "@/lib/card-animation"
+import { usesPressurePop, usesRarityBurst, type CardAnimation } from "@/lib/card-animation"
+import { getRarityColor } from "@/lib/card-rarity"
+import { readCardTilt } from "@/lib/card-tilt"
+import { readStrokeEasing } from "@/lib/stroke-easing"
 import { getJokeVoice } from "@/lib/joke-voice"
 import type { Joke } from "@/lib/jokes"
 
@@ -18,19 +22,20 @@ const punchlinePause = 0.5
 const readingHold = 3
 const cardArrivalOffset = 0.16
 const cardArrivalDuration = 0.52
-const stashBackHold = 0.2
+const archiveHold = 0.2
+const burstRevealLead = 0.5
 
 type Turn = () => Joke | undefined | Promise<Joke | undefined>
 type PendingTurn = () => Promise<Joke | undefined>
-type StashFlight = { target: HTMLAnchorElement; onArrive: () => void }
 
 export function useCardFlip(enabled: boolean, selection: CardAnimation) {
   const [flipping, setFlipping] = useState(false)
-  const [stashing, setStashing] = useState(false)
+  const [flyingToArchive, setFlyingToArchive] = useState(false)
   const [activeAnimation, setActiveAnimation] = useState<CardAnimation | null>(
     null
   )
   const [motionJoke, setMotionJoke] = useState<Joke>()
+  const [packReveal, setPackReveal] = useState<{ preview?: Joke } | null>(null)
   const animation = activeAnimation ?? selection
   const motionText = useRef<HTMLDivElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -45,7 +50,6 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
   const cardBack = useRef<HTMLButtonElement>(null)
   const timeline = useRef<gsap.core.Timeline | null>(null)
   const turnCard = useRef<PendingTurn | null>(null)
-  const stashFlight = useRef<StashFlight | undefined>(undefined)
   const canFlip = enabled && !flipping
 
   useEffect(
@@ -64,7 +68,9 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
     timeline.current?.kill()
     timeline.current = null
     if (flipRef.current)
-      gsap.set(flipRef.current, { clearProps: "transform,opacity" })
+      gsap.set(flipRef.current, {
+        clearProps: "transform,opacity,--pack-face-visibility,--pack-face-filter,--pack-face-rotation",
+      })
     if (effects.current)
       gsap.set(effects.current.children, { clearProps: "transform,opacity" })
     resetPack()
@@ -74,6 +80,16 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
     const pack = cardBack.current
     if (!pack?.classList.contains("pack-trigger")) return
     gsap.set(pack, { clearProps: "transform" })
+    const traces = pack.querySelectorAll(".pack-rarity-trace")
+    if (traces.length) {
+      gsap.set(traces, { clearProps: "color,--pack-glow-displacement" })
+      gsap.set(pack.querySelectorAll(".pack-rarity-trace path"), { clearProps: "strokeDashoffset" })
+    }
+    const displacement = pack.querySelector(".pack-inflation-filter feDisplacementMap")
+    if (displacement) {
+      displacement.setAttribute("scale", "0")
+      pack.querySelector<HTMLElement>(".pack-surface")?.style.removeProperty("filter")
+    }
     gsap.set(
       pack.querySelectorAll(
         ".pack-shell, .pack-piece, .pack-burst-light, .pack-halo, .pack-seam, .pack-spark"
@@ -85,27 +101,39 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
     )
   }
 
-  function finishFlip() {
+  function finishFlip(focusTarget?: HTMLElement) {
     stopFlip()
     turnCard.current = null
-    const stash = stashFlight.current
-    stashFlight.current = undefined
     setFlipping(false)
-    setStashing(false)
+    setFlyingToArchive(false)
     setActiveAnimation(null)
     setMotionJoke(undefined)
-    stash?.onArrive()
+    setPackReveal(null)
     window.requestAnimationFrame(() =>
-      (stash?.target ?? cardBack.current ?? jokeStart.current)?.focus({
+      (focusTarget ?? cardBack.current ?? jokeStart.current)?.focus({
         preventScroll: true,
       })
     )
   }
 
-  function flyToStash(node: HTMLDivElement, target: HTMLAnchorElement) {
+  function sendToArchive(target: HTMLAnchorElement, onArrive: () => void) {
+    const node = flipRef.current
+    if (!canFlip || !node || timeline.current) return
+
+    const complete = () => flushSync(() => {
+      onArrive()
+      finishFlip(target)
+    })
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      complete()
+      return
+    }
+
+    setFlipping(true)
+    setFlyingToArchive(true)
     const card = node.getBoundingClientRect()
     const tab = target.getBoundingClientRect()
-    const flight = gsap.timeline({ onComplete: finishFlip })
+    const flight = gsap.timeline({ delay: archiveHold, onComplete: complete })
     timeline.current = flight
     flight.to(node, {
       x: tab.left + (tab.width - card.width) / 2 - card.left,
@@ -121,8 +149,7 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
   function animateFlip(
     turn: Turn,
     direction = 1,
-    expectedJoke?: Joke,
-    stash?: StashFlight
+    expectedJoke?: Joke
   ) {
     const node = flipRef.current
     if (!canFlip || !node || turnCard.current) return false
@@ -130,22 +157,23 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
     let task: Promise<Joke | undefined> | undefined
     const turnOnce = () => (task ??= Promise.resolve().then(turn))
     turnCard.current = turnOnce
-    stashFlight.current = stash
     setFlipping(true)
-    setStashing(Boolean(stash))
     setActiveAnimation(selection)
 
-    if (direction === 1 && selection !== "v1") {
+    if (direction === 1 && (selection === "v2" || selection === "v3")) {
       animateCinematic(node, turnOnce, selection, expectedJoke)
       return true
     }
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      void turnOnce().finally(finishFlip)
+      void turnOnce().finally(() => finishFlip())
       return true
     }
 
     const opening = direction === 1
+    const rarityBurst = usesRarityBurst(selection)
+    const rarityPack = opening && rarityBurst ? cardBack.current : null
+    const pressurePop = usesPressurePop(selection)
     const flipHeight = opening ? -44 : 0
     const aura = effects.current?.querySelector(".reveal-aura")
     const ring = effects.current?.querySelector(".reveal-ring")
@@ -154,34 +182,91 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
     timeline.current = windup
 
     if (opening) {
-      windup.to(node, {
-        y: 22,
-        scale: 0.96,
-        rotateZ: -4,
-        duration: 0.22,
-        ease: "power2.inOut",
-      })
-      if (aura)
-        windup.fromTo(
-          aura,
-          { opacity: 0, scale: 0.65 },
-          { opacity: 0.36, scale: 1, duration: 0.42 },
-          0
+      const traceDuration = selection === "tilted-pop" ? 0.49 : pressurePop ? 0.7 : 0.52
+      if (rarityPack) {
+        windup.set(rarityPack.querySelectorAll(".pack-rarity-trace"), { color: getRarityColor(expectedJoke?.rarity) })
+        windup.to(rarityPack.querySelectorAll(".pack-rarity-trace path"), {
+          strokeDashoffset: 0,
+          autoRound: false,
+          duration: traceDuration,
+          ease: pressurePop
+            ? (progress: number) => gsap.parseEase(`${readStrokeEasing()}.inOut`)(progress)
+            : "sine.inOut",
+        })
+      }
+      if (!pressurePop) {
+        const shakeStart = windup.duration()
+        windup.to(node, {
+          y: 22,
+          scale: 0.96,
+          rotateZ: -4,
+          duration: 0.22,
+          ease: "power2.inOut",
+        })
+        if (aura && !rarityBurst)
+          windup.fromTo(
+            aura,
+            { opacity: 0, scale: 0.65 },
+            { opacity: 0.36, scale: 1, duration: 0.42 },
+            shakeStart
+          )
+        windup.to(
+          node,
+          {
+            keyframes: [
+              { x: -18, rotateZ: -12 },
+              { x: 18, rotateZ: 12 },
+              { x: -14, rotateZ: -9 },
+              { x: 9, rotateZ: 6 },
+              { x: 0, rotateZ: 0 },
+            ],
+            duration: 0.24,
+          },
+          shakeStart + 0.22
         )
-      windup.to(
-        node,
-        {
-          keyframes: [
-            { x: -18, rotateZ: -12 },
-            { x: 18, rotateZ: 12 },
-            { x: -14, rotateZ: -9 },
-            { x: 9, rotateZ: 6 },
-            { x: 0, rotateZ: 0 },
-          ],
-          duration: 0.24,
-        },
-        0.22
-      )
+      }
+      if (rarityPack) {
+        const tiltedPop = selection === "tilted-pop"
+        const swellStart = windup.duration() - (tiltedPop ? 0.2 : 0)
+        const duringSwell = selection === "v7"
+        const tiltedPopBurstAt = 0.7
+        if (tiltedPop) windup.timeScale(tiltedPopBurstAt / 1.0)
+        const swellDuration = tiltedPop ? tiltedPopBurstAt - swellStart : duringSwell ? 0.9 : 0.5
+        const tilt = tiltedPop || duringSwell ? readCardTilt() : undefined
+        animateViewportBurst(
+          windup,
+          rarityPack,
+          swellDuration,
+          swellStart,
+          pressurePop ? {
+            host: node,
+            tilt,
+            swellMultiplier: tiltedPop ? 1.21 : undefined,
+            tiltSettle: duringSwell ? { hold: 0.1, duration: 0.6 } : undefined,
+          } : undefined
+        )
+        if (tilt) {
+          const tiltStart = duringSwell ? swellStart - 0.2 : traceDuration / 2
+          windup.to(rarityPack, {
+            rotateX: tilt.x,
+            rotateY: tilt.y,
+            rotateZ: tilt.z,
+            duration: duringSwell ? swellDuration : tiltedPopBurstAt - tiltStart,
+            ease: "sine.inOut",
+          }, tiltStart)
+        }
+        if (pressurePop) {
+          setPackReveal({ preview: expectedJoke })
+          windup.set(node, { "--pack-face-visibility": "visible" }, "viewport-burst")
+          windup.call(() => { void turnOnce() }, [], "viewport-burst")
+          windup.call(() => {
+            void turnOnce().finally(() => {
+              if (timeline.current === windup) flushSync(() => finishFlip())
+            })
+          })
+          return true
+        }
+      }
     }
 
     windup.to(node, {
@@ -193,8 +278,9 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
       onComplete: () => {
         void turnOnce().finally(() => {
           if (turnCard.current !== turnOnce || !timeline.current) return
+          if (rarityPack) windup.kill()
           const arrival = gsap.timeline({
-            onComplete: stash ? undefined : finishFlip,
+            onComplete: finishFlip,
           }).fromTo(
             node,
             { rotateY: -90 * direction, y: flipHeight, scale: 0.9 },
@@ -207,11 +293,8 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
             }
           )
           timeline.current = arrival
-          if (stash) {
-            arrival.call(() => flyToStash(node, stash.target), [], `+=${stashBackHold}`)
-          }
 
-          if (!opening) return
+          if (!opening || rarityBurst) return
           if (aura)
             arrival.fromTo(
               aura,
@@ -246,14 +329,14 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
           }
         })
       },
-    })
+    }, rarityPack ? `-=${burstRevealLead}` : undefined)
     return true
   }
 
   function animateCinematic(
     node: HTMLDivElement,
     turnOnce: PendingTurn,
-    animation: Exclude<CardAnimation, "v1">,
+    animation: Extract<CardAnimation, "v2" | "v3">,
     expectedJoke?: Joke
   ) {
     const reduced = window.matchMedia(
@@ -279,7 +362,7 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
     const playback = burstPack ? undefined : playVoice(0)
 
     if (reduced && !audio) {
-      void turnOnce().finally(finishFlip)
+      void turnOnce().finally(() => finishFlip())
       return
     }
 
@@ -454,20 +537,22 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
     const turn = turnCard.current
     if (!turn) return
     stopFlip()
-    void turn().finally(finishFlip)
+    void turn().finally(() => finishFlip())
   }
 
   return {
     animation,
     bindAudio,
     motionJoke,
+    packReveal,
     motionText,
     flipRef,
     effects,
     jokeStart,
     cardBack,
     flipping,
-    stashing,
+    flyingToArchive,
+    sendToArchive,
     canFlip,
     animateFlip,
     skipFlip,

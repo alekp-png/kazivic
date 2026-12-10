@@ -103,6 +103,7 @@ export function PreviewWidget({
     <div
       ref={zone}
       className={`version-switcher ${className}`}
+      title={label}
       data-open={open}
       onFocus={openOnFocus}
       onBlur={(event) => {
@@ -184,7 +185,7 @@ export function VersionSwitcher({ active }: { active: string }) {
 
   return (
     <PreviewWidget
-      label="Верзии на сајтот"
+      label="Versions"
       panelLabel="Верзии"
       panelRole="navigation"
       icon={<Layers3 aria-hidden="true" />}

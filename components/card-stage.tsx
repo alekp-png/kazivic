@@ -1,13 +1,11 @@
 "use client"
 
-import { Quote, RotateCcw, Sparkle } from "lucide-react"
-import { useEffect, useRef, type PointerEvent, type Ref } from "react"
+import { useEffect, useRef, type PointerEvent } from "react"
 import { MotionJokeCopy } from "@/components/joke-motion"
-import { CollectedCardArtwork, PackArtwork, PackBurstArtwork } from "@/components/pack-artwork"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent } from "@/components/ui/card"
+import { JokeCardFace } from "@/components/joke-card-face"
+import { PackArtwork, PackBurstArtwork } from "@/components/pack-artwork"
 import type { useCardFlip } from "@/components/use-card-flip"
-import { useCardDesign } from "@/lib/card-design"
+import { usesPackArtwork, usesPressurePop, usesRarityBurst } from "@/lib/card-animation"
 import { jokeVoice } from "@/lib/joke-voice"
 import type { Joke } from "@/lib/jokes"
 
@@ -32,83 +30,48 @@ function viewportOffset(position: number, center: number, extent: number) {
   )
 }
 
-function JokeCopy({
-  joke,
-  focusRef,
-  withOrnaments,
-}: {
-  joke: Joke
-  focusRef?: Ref<HTMLParagraphElement>
-  withOrnaments: boolean
-}) {
-  return (
-    <>
-      {withOrnaments && (
-        <div className="joke-tags">
-          <Badge variant="secondary">{joke.category}</Badge>
-          {joke.warning && joke.warning !== joke.category && (
-            <Badge variant="destructive">{joke.warning}</Badge>
-          )}
-        </div>
-      )}
-      <div className="joke-copy">
-        {withOrnaments && <Quote className="joke-quote" aria-hidden="true" />}
-        {joke.lines.map((line, index) => (
-          <p
-            key={index}
-            ref={index === 0 ? focusRef : undefined}
-            tabIndex={focusRef && index === 0 ? -1 : undefined}
-          >
-            {line}
-          </p>
-        ))}
-      </div>
-    </>
-  )
-}
-
 export function CardStage({
   flip,
   joke,
-  collectible,
   onToggle,
   artwork,
   preload,
   trackViewport = false,
-  stashed = false,
+  archived = false,
+  loading = false,
   openLabel,
   closeLabel,
 }: {
   flip: ReturnType<typeof useCardFlip>
   joke: Joke | undefined
-  collectible?: Joke["collectible"]
   onToggle: () => void
   artwork?: string
   preload?: boolean
   trackViewport?: boolean
-  stashed?: boolean
+  archived?: boolean
+  loading?: boolean
   openLabel: string
   closeLabel?: string
 }) {
-  const design = useCardDesign()
   const {
     animation,
     bindAudio,
     motionJoke,
+    packReveal,
     motionText,
     canFlip,
     flipping,
-    stashing,
+    flyingToArchive,
     flipRef,
     effects,
     jokeStart,
     cardBack,
   } = flip
   const stageRef = useRef<HTMLDivElement>(null)
-  const idle = !joke && !flipping && !stashed
-  const hasFigmaTextFace = design === "v1" && Boolean(joke?.collectible)
-  const discoveredBack = stashing ? collectible : undefined
-  const showPack = animation === "v3" && !stashing
+  const idle = !joke && !flipping && !archived
+  const showPack = usesPackArtwork(animation) && !flyingToArchive
+  const rarityBurst = usesRarityBurst(animation)
+  const faceJoke = joke ?? packReveal?.preview
 
   useEffect(() => {
     const stage = stageRef.current
@@ -179,8 +142,9 @@ export function CardStage({
       className="hero-stage"
       ref={stageRef}
       data-home-card={trackViewport || undefined}
-      data-stashing={stashing || undefined}
-      data-stashed={stashed || undefined}
+      data-flying-to-archive={flyingToArchive || undefined}
+      data-archived={archived || undefined}
+      data-card-loading={loading || undefined}
       onPointerMove={trackViewport ? undefined : tilt}
       onPointerLeave={trackViewport ? undefined : resetTilt}
     >
@@ -202,50 +166,36 @@ export function CardStage({
       </div>
       <div className="card-tilt" data-idle={idle}>
         <div className="deck">
-          <div className="card-motion" ref={flipRef}>
-            {joke ? (
-              <Card
-                className="card-face joke-card"
-                data-card-design={design}
-                data-collectible-text-face={hasFigmaTextFace || undefined}
-                data-testid="revealed-card"
-                aria-hidden={flipping || undefined}
-              >
-                {closeLabel && (
-                  <button
-                    type="button"
-                    className="card-close"
-                    aria-label={closeLabel}
-                    disabled={!canFlip}
-                    onClick={onToggle}
-                  >
-                    {!hasFigmaTextFace && <RotateCcw aria-hidden="true" />}
-                  </button>
-                )}
-                {!hasFigmaTextFace && (
-                  <Sparkle className="joke-ornament" aria-hidden="true" />
-                )}
-                <CardContent>
-                  <JokeCopy
-                    joke={joke}
-                    focusRef={jokeStart}
-                    withOrnaments={!hasFigmaTextFace}
-                  />
-                </CardContent>
-              </Card>
-            ) : (
+          <div className="card-motion" ref={flipRef} data-pack-reveal={Boolean(packReveal) || undefined}>
+            {faceJoke && (
+              <JokeCardFace
+                joke={faceJoke}
+                actionLabel={closeLabel}
+                onAction={onToggle}
+                disabled={!canFlip}
+                hidden={flipping}
+                focusRef={jokeStart}
+                testId="revealed-card"
+              />
+            )}
+            {(!joke || packReveal) && (
               <button
                 type="button"
-                className={`card-face ${showPack ? "pack-trigger" : "card-back"}${discoveredBack ? " collected-card-back" : ""}`}
+                className={`card-face ${showPack ? "pack-trigger" : "card-back"}`}
+                data-rarity-burst={(showPack && rarityBurst) || undefined}
                 ref={cardBack}
                 disabled={!canFlip}
                 aria-label={openLabel}
                 onClick={onToggle}
               >
-                {discoveredBack ? (
-                  <CollectedCardArtwork collectible={discoveredBack} />
-                ) : showPack ? (
-                  <PackBurstArtwork artwork={artwork} preload={preload} />
+                {showPack ? (
+                  <PackBurstArtwork
+                    artwork={artwork}
+                    preload={preload}
+                    rarityBurst={rarityBurst}
+                    pressurePop={usesPressurePop(animation)}
+                    outerGlow={usesPressurePop(animation)}
+                  />
                 ) : (
                   <PackArtwork artwork={artwork} preload={preload} />
                 )}

@@ -1,4 +1,4 @@
-import { Check, CircleHelp, X } from "lucide-react"
+import { Check, CircleHelp, PenLine, X } from "lucide-react"
 import { useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
 import {
@@ -44,8 +44,8 @@ export function JokeSubmission() {
         }
       }}
     >
-      <DialogTrigger render={<Button lang="mk" />}>
-        Кажи ни виц
+      <DialogTrigger render={<Button lang="mk" variant="ghost" size="icon" aria-label="Кажи ни виц" title="Кажи ни виц" />}>
+        <PenLine aria-hidden="true" />
       </DialogTrigger>
       <DialogContent
         lang="mk"

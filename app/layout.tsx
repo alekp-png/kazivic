@@ -3,6 +3,8 @@ import { Geist_Mono } from "next/font/google"
 import localFont from "next/font/local"
 import { CardAnimationSwitcher } from "@/components/card-animation-switcher"
 import { CardDesignSwitcher } from "@/components/card-design-switcher"
+import { CardTiltWidget } from "@/components/card-tilt-widget"
+import { StrokeEasingSwitcher } from "@/components/stroke-easing-switcher"
 import { VersionSwitcher } from "@/components/version-switcher"
 
 import "./globals.css"
@@ -48,6 +50,8 @@ export default function RootLayout({
         {children}
         {version && !process.env.NEXT_PUBLIC_KAZIVIC_VERSION_BASE && (
           <>
+            <StrokeEasingSwitcher />
+            <CardTiltWidget />
             <CardAnimationSwitcher />
             <CardDesignSwitcher />
           </>

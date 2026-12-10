@@ -1,10 +1,11 @@
 import { readCatalog } from "./joke-catalog"
 import { developmentJoke, jokes, marathonJoke } from "./jokes"
 
-type Opening = { day: string; slug: string; stashNotice?: "new" | "seen" }
+type Opening = { day: string; slug: string }
 export type Game = {
   openings: Opening[]
   ratings: Record<string, number>
+  favorites: string[]
 }
 export type Draft = { text: string; category: string }
 
@@ -18,7 +19,7 @@ const skopje = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Skopje",
   dateStyle: "short",
 })
-const emptyGame: Game = { openings: [], ratings: {} }
+const emptyGame: Game = { openings: [], ratings: {}, favorites: [] }
 let transient: Game | undefined
 let previousEncoding: string | null | undefined
 let snapshot = emptyGame
@@ -36,8 +37,14 @@ export function readGame(): Game {
       snapshot = emptyGame
       if (encoded) {
         const parsed = JSON.parse(encoded) as Game | null
-        if (parsed && Array.isArray(parsed.openings) && parsed.ratings)
-          snapshot = parsed
+        if (parsed && Array.isArray(parsed.openings) && parsed.ratings) {
+          snapshot = {
+            ...parsed,
+            favorites: Array.isArray(parsed.favorites)
+              ? [...new Set(parsed.favorites.filter((slug) => typeof slug === "string"))]
+              : [],
+          }
+        }
       }
     }
   } catch {
@@ -95,7 +102,7 @@ export function openDailyCard() {
   return changeGame((game) => {
     const day = skopjeDay()
     const today = game.openings.filter((opening) => opening.day === day)
-    if (today.length && !repeatDraws) return game
+    if (today.length >= 3 && !repeatDraws) return game
     if (repeatDraws) {
       const { slug } = nextPreviewJoke(game, day)
       return { ...game, openings: [...game.openings, { day, slug }] }
@@ -116,28 +123,14 @@ export function openDailyCard() {
   })
 }
 
-export function readStashUnread() {
-  return readGame().openings.filter((opening) => opening.stashNotice === "new").length
-}
-
-export function notifyStashArrival(index: number) {
+export function setFavorite(slug: string, favorite: boolean) {
   return changeGame((game) => {
-    const opening = game.openings[index]
-    if (!opening || opening.stashNotice === "new") return game
-    const openings = game.openings.slice()
-    openings[index] = { ...opening, stashNotice: "new" }
-    return { ...game, openings }
-  })
-}
-
-export function markStashSeen() {
-  return changeGame((game) => {
-    if (!game.openings.some((opening) => opening.stashNotice === "new")) return game
+    if (game.favorites.includes(slug) === favorite) return game
     return {
       ...game,
-      openings: game.openings.map((opening) =>
-        opening.stashNotice === "new" ? { ...opening, stashNotice: "seen" } : opening
-      ),
+      favorites: favorite
+        ? [slug, ...game.favorites]
+        : game.favorites.filter((saved) => saved !== slug),
     }
   })
 }

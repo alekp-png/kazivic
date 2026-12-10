@@ -1,38 +1,33 @@
 "use client"
 
-import { useEffect, useSyncExternalStore, type Ref } from "react"
+import type { Ref } from "react"
 import Link from "next/link"
+import { UserRound } from "lucide-react"
 import { JokeSubmission } from "@/components/joke-submission"
 import { Button } from "@/components/ui/button"
-import { markStashSeen, readStashUnread, subscribeGame } from "@/lib/daily-game"
 
 const navItems = [
-  { href: "/", label: "Дневен виц", english: "Daily joke" },
-  { href: "/shtek/", label: "Штек", english: "Stash" },
-  { href: "/design/", label: "Design", english: "Design" },
+  { href: "/", label: "Дневен виц" },
+  { href: "/shtek/", label: "Омилени" },
+  { href: "/arhiva/", label: "Архива" },
+  { href: "/za-nas/", label: "За нас" },
+  { href: "/design/", label: "Design" },
 ] as const
-const noUnread = () => 0
 
 export function SiteHeader({
   current,
   english = false,
-  stashLinkRef,
-  stashReceived,
+  archiveLinkRef,
+  archiveReceived,
 }: {
   current?: (typeof navItems)[number]["href"]
   english?: boolean
-  stashLinkRef?: Ref<HTMLAnchorElement>
-  stashReceived?: boolean
+  archiveLinkRef?: Ref<HTMLAnchorElement>
+  archiveReceived?: boolean
 }) {
-  const unread = useSyncExternalStore(subscribeGame, readStashUnread, noUnread)
-  const inStash = current === "/shtek/"
-
-  useEffect(() => {
-    if (inStash && readStashUnread()) void markStashSeen()
-  }, [inStash])
 
   return (
-    <header className="site-header" lang={english ? "en" : undefined}>
+    <header className="site-header site-header-branded" lang={english ? "en" : undefined}>
       <div className="site-header-inner">
         <Link
           href="/"
@@ -51,35 +46,26 @@ export function SiteHeader({
         <nav
           aria-label={english ? "Main navigation" : "Главна навигација"}
           className="nav"
+          lang="mk"
         >
-          {navItems.map(({ href, label, english: englishLabel }) => (
+          {navItems.map(({ href, label }) => (
             <Link
               key={href}
               href={href}
-              ref={href === "/shtek/" ? stashLinkRef : undefined}
-              className={href === "/shtek/" ? "nav-stash" : undefined}
-              data-stash-received={(href === "/shtek/" && stashReceived) || undefined}
+              lang={href === "/design/" ? "en" : undefined}
+              ref={href === "/arhiva/" ? archiveLinkRef : undefined}
+              data-archive-received={(href === "/arhiva/" && archiveReceived) || undefined}
               aria-current={current === href ? "page" : undefined}
             >
-              {english ? englishLabel : label}
-              {href === "/shtek/" && !inStash && unread > 0 && (
-                <span key={unread} className="nav-stash-badge">
-                  <span aria-hidden="true">{unread}</span>
-                  <span className="sr-only">
-                    {english
-                      ? ` ${unread} new ${unread === 1 ? "card" : "cards"}`
-                      : ` ${unread} ${unread === 1 ? "нова карта" : "нови карти"}`}
-                  </span>
-                </span>
-              )}
+              {label}
             </Link>
           ))}
         </nav>
         <div className="site-header-actions">
-          <Button variant="ghost" lang="en" disabled>
-            Login
-          </Button>
           <JokeSubmission />
+          <Button variant="secondary" size="icon" className="site-login" lang="en" aria-label="Login" disabled>
+            <UserRound aria-hidden="true" />
+          </Button>
         </div>
       </div>
     </header>

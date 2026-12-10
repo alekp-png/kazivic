@@ -19,7 +19,7 @@ export function PreviewOptions<T extends string>({
   panelLabel: string
   icon: ReactNode
   name: string
-  options: readonly { id: T; label: string }[]
+  options: readonly { id: T; label: string; version?: string }[]
   value: T
   onSelect: (value: T) => void
 }) {
@@ -31,7 +31,7 @@ export function PreviewOptions<T extends string>({
       icon={icon}
     >
       {(open) =>
-        options.map(({ id, label }) => (
+        options.map(({ id, label, version }) => (
           <label
             key={id}
             className={buttonVariants({
@@ -51,7 +51,7 @@ export function PreviewOptions<T extends string>({
               tabIndex={open ? undefined : -1}
               onChange={() => onSelect(id)}
             />
-            {id}
+            {version ?? id}
             <span className="sr-only"> {label}</span>
           </label>
         ))

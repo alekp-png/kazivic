@@ -1,6 +1,7 @@
 "use client"
 
 import { Tabs } from "@base-ui/react/tabs"
+import Image from "next/image"
 import gsap from "gsap"
 import {
   Clock3,
@@ -31,10 +32,12 @@ import {
   revealSpeed,
 } from "@/components/joke-motion"
 import { PackArtwork } from "@/components/pack-artwork"
+import { CardFaceQuote } from "@/components/card-face-quote"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { undiscoveredCardbacks } from "@/lib/undiscovered-cardbacks"
+import { cardFaceStyles, cardRarities, commonRarityColor, selectCardFaceStyle, useCardFaceStyle } from "@/lib/card-rarity"
 
 const sections = [
   ["colors", "Colors"],
@@ -43,6 +46,7 @@ const sections = [
   ["buttons", "Buttons"],
   ["icons", "Icons"],
   ["cards", "Cards & badges"],
+  ["card-faces", "Card Faces"],
   ["cardbacks-undiscovered", "Cardbacks Undiscovered"],
   ["motion", "Animations"],
 ] as const
@@ -258,6 +262,10 @@ function Icons() {
 }
 
 function Cards() {
+  const faceStyle = useCardFaceStyle()
+  const coloredStrokes = faceStyle === "colored"
+  const quoteFace = faceStyle === "quote"
+
   return (
     <>
       <h2>Cards & badges</h2>
@@ -269,14 +277,19 @@ function Cards() {
           <figcaption>Face-down card</figcaption>
         </figure>
         <figure>
-          <Card className="card-face joke-card">
+          <Card
+            className="card-face joke-card"
+            data-card-quote={quoteFace || undefined}
+            data-rarity-stroke={coloredStrokes || undefined}
+            style={coloredStrokes ? { "--rarity-stroke": commonRarityColor } as CSSProperties : undefined}
+          >
             <Sparkle className="joke-ornament" aria-hidden="true" />
             <CardContent>
               <div className="joke-tags">
                 <Badge variant="secondary">Wordplay</Badge>
               </div>
               <div className="joke-copy">
-                <Quote className="joke-quote" aria-hidden="true" />
+                {quoteFace ? <CardFaceQuote /> : <Quote className="joke-quote" aria-hidden="true" />}
                 <p>Why are there no parties on Mars?</p>
                 <p>Because there’s no atmosphere.</p>
               </div>
@@ -298,6 +311,60 @@ function Cards() {
         <li>
           <Badge variant="destructive">18+</Badge>
         </li>
+      </ul>
+    </>
+  )
+}
+
+const rarityAssets = `${process.env.NEXT_PUBLIC_KAZIVIC_VERSION_BASE ?? ""}/card-rarities`
+const quoteRaritySample = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad"
+const raritySample = `${quoteRaritySample} minim veniam, quis`
+
+function CardFaces() {
+  const faceStyle = useCardFaceStyle()
+  const coloredStrokes = faceStyle === "colored"
+  const quoteFace = faceStyle === "quote"
+
+  return (
+    <>
+      <div className="design-rarity-heading">
+        <h2>Card Faces</h2>
+        <div className="nav design-face-options" role="group" aria-label="Card face style">
+          {cardFaceStyles.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={faceStyle === id}
+              onClick={() => selectCardFaceStyle(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ul className="design-rarity-grid">
+        {cardRarities.map(([rarity, label, color]) => (
+          <li key={rarity}>
+            <figure>
+              <Card className="design-rarity-face" data-card-quote={quoteFace || undefined}>
+                {quoteFace ? (
+                  <CardFaceQuote />
+                ) : coloredStrokes ? (
+                  <span
+                    className="design-rarity-frame design-rarity-frame-tinted"
+                    aria-hidden="true"
+                    style={{ backgroundColor: color, maskImage: `url(${rarityAssets}/frame.svg)` }}
+                  />
+                ) : (
+                  <Image className="design-rarity-frame" src={`${rarityAssets}/frame.svg`} alt="" width={1152} height={1469} />
+                )}
+                <p className="design-rarity-copy">{quoteFace ? quoteRaritySample : raritySample}</p>
+                <Image className="design-rarity-icon" src={`${rarityAssets}/${rarity}.svg`} alt="" width={88} height={32} />
+              </Card>
+              <figcaption>{label}</figcaption>
+            </figure>
+          </li>
+        ))}
       </ul>
     </>
   )
@@ -684,6 +751,9 @@ export function DesignSystem() {
       </Tabs.Panel>
       <Tabs.Panel className="design-panel" value="cards">
         <Cards />
+      </Tabs.Panel>
+      <Tabs.Panel className="design-panel" value="card-faces">
+        <CardFaces />
       </Tabs.Panel>
       <Tabs.Panel className="design-panel" value="cardbacks-undiscovered">
         <UndiscoveredCardbacks />

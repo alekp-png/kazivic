@@ -1,13 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import {
-  Clock3,
-  Link2,
-  LockKeyhole,
-  Star,
-  X,
-} from "lucide-react"
+import { Clock3, Share2 } from "lucide-react"
 import {
   useEffect,
   useRef,
@@ -16,26 +10,16 @@ import {
 } from "react"
 import { flushSync } from "react-dom"
 import { CardStage } from "@/components/card-stage"
-import { CollectionCardBack } from "@/components/collection-cards"
-import { CollectedCardArtwork, PackArtwork } from "@/components/pack-artwork"
+import { FavoriteButton } from "@/components/favorite-button"
 import { useCardFlip } from "@/components/use-card-flip"
 import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import {
   nextPreviewJoke,
-  notifyStashArrival,
   openDailyCard,
   previewDeck,
-  rateJoke,
   readGame,
   readServerGame,
   repeatDraws,
@@ -49,22 +33,12 @@ import {
   subscribeCatalog,
 } from "@/lib/joke-catalog"
 import { developmentJoke, jokes, type Joke } from "@/lib/jokes"
-import { useCardAnimation } from "@/lib/card-animation"
-import { getUndiscoveredCardback, undiscoveredCardbacks } from "@/lib/undiscovered-cardbacks"
+import { useCardAnimation, usesPackArtwork } from "@/lib/card-animation"
+import { getUndiscoveredCardback } from "@/lib/undiscovered-cardbacks"
 
 const archiveJokes = repeatDraws ? [developmentJoke, ...jokes] : jokes
 
 const versionBase = process.env.NEXT_PUBLIC_KAZIVIC_VERSION_BASE ?? ""
-const showCollectionPreview = repeatDraws && !versionBase
-
-type GalleryCard = {
-  id: string
-  label: string
-  artwork: string
-  joke?: Joke
-  collectible?: Joke["collectible"]
-  count?: number
-}
 
 function findDrawnOpeningIndex(game: ReturnType<typeof readGame>, day: string) {
   return game.openings.findLastIndex(
@@ -73,13 +47,7 @@ function findDrawnOpeningIndex(game: ReturnType<typeof readGame>, day: string) {
   )
 }
 
-export function JokeSite({
-  sharedJoke,
-  collection = false,
-}: {
-  sharedJoke?: Joke
-  collection?: boolean
-}) {
+export function JokeSite({ sharedJoke }: { sharedJoke?: Joke }) {
   const game = useSyncExternalStore(subscribeGame, readGame, readServerGame)
   const catalog = useSyncExternalStore(
     subscribeCatalog,
@@ -89,20 +57,16 @@ export function JokeSite({
   const [day, setDay] = useState("")
   const [showCardBack, setShowCardBack] = useState(true)
   const [drawingIndex, setDrawingIndex] = useState<number | null>(null)
-  const [stashed, setStashed] = useState(false)
+  const [archivedOpeningIndex, setArchivedOpeningIndex] = useState<number | null>(null)
   const [sharedOpen, setSharedOpen] = useState(false)
-  const [panelOpen, setPanelOpen] = useState(false)
-  const [archiveCard, setArchiveCard] = useState<
-    (GalleryCard & { origin: DOMRectReadOnly }) | null
-  >(null)
   const [status, setStatus] = useState("")
-  const [panelStatus, setPanelStatus] = useState("")
   const [shareLink, setShareLink] = useState("")
-  const returnFocus = useRef<HTMLElement | null>(null)
-  const stashLink = useRef<HTMLAnchorElement>(null)
+  const archiveLink = useRef<HTMLAnchorElement>(null)
   const canReplay = repeatDraws && !sharedJoke
+  const openedToday = game.openings.filter((entry) => entry.day === day).length
   const openingIndex = findDrawnOpeningIndex(game, day)
   const opening = game.openings[openingIndex]
+  const archived = openingIndex >= 0 && archivedOpeningIndex === openingIndex
   const mysteryBack = getUndiscoveredCardback(drawingIndex ?? (opening ? openingIndex : game.openings.length))
   const savedJoke = sharedJoke
     ? sharedOpen
@@ -111,37 +75,11 @@ export function JokeSite({
     : archiveJokes.find(({ slug }) => slug === opening?.slug)
   const revealedJoke = savedJoke && getJokeText(savedJoke, catalog)
   const visibleJoke = showCardBack ? undefined : revealedJoke
-  const archive: GalleryCard[] = collection
-    ? [...new Set(game.openings.map(({ slug }) => slug).reverse())].flatMap((slug) => {
-        const original = archiveJokes.find((joke) => joke.slug === slug)
-        if (!original) return []
-        const latest = game.openings.findLastIndex((entry) => entry.slug === slug)
-        const discovered = game.openings.some((entry) => entry.slug === slug && entry.stashNotice)
-        const back = getUndiscoveredCardback(latest)
-        const collectible = discovered ? original.collectible : undefined
-        return [{
-          id: slug,
-          label: collectible?.title ?? back.label,
-          artwork: back.artwork,
-          joke: getJokeText(original, catalog),
-          collectible,
-          count: game.openings.filter((entry) => entry.slug === slug).length,
-        }]
-      })
-    : []
-  const previewCards: GalleryCard[] = showCollectionPreview
-    ? undiscoveredCardbacks
-        .filter(({ artwork }) => !archive.some((card) => !card.collectible && card.artwork === artwork))
-        .slice(0, Math.max(0, undiscoveredCardbacks.length - archive.length))
-        .map((back) => ({ ...back, id: back.artwork }))
-    : []
-  const collectionCards = [...archive, ...previewCards]
-  const points = Object.keys(game.ratings).length
   const animationPreference = useCardAnimation()
   const animation = canReplay && !versionBase ? animationPreference : "v1"
   const flip = useCardFlip(Boolean(sharedJoke || day), animation)
-  const { flipping, stashing, canFlip, animateFlip, skipFlip } = flip
-  const canDraw = canFlip && (!revealedJoke || canReplay)
+  const { flipping, flyingToArchive, canFlip, animateFlip, sendToArchive, skipFlip } = flip
+  const canDraw = canFlip && (!revealedJoke || canReplay || (!sharedJoke && openedToday < 3))
   useEffect(() => {
     const updateDay = () => setDay(skopjeDay())
     updateDay()
@@ -182,19 +120,35 @@ export function JokeSite({
       setDrawingIndex(game.openings.length)
       setShowCardBack(true)
     }
-    if (animation === "v3") flushSync(prepareMysteryBack)
+    const usesPack = usesPackArtwork(animation)
+    if (usesPack) flushSync(prepareMysteryBack)
     const expected = canReplay
       ? getJokeText(nextPreviewJoke(game, skopjeDay()), catalog)
       : sharedJoke
     if (!animateFlip(reveal, 1, expected)) {
       setDrawingIndex(null)
-      setShowCardBack(!visibleJoke)
+      setShowCardBack(showCardBack)
       return
     }
-    if (animation !== "v3") prepareMysteryBack()
-    setStashed(false)
+    if (!usesPack) prepareMysteryBack()
+    setArchivedOpeningIndex(null)
     setStatus("")
     setShareLink("")
+  }
+
+  async function shareJoke(joke: Joke) {
+    const url = new URL(`${versionBase}/vic/${joke.slug}/`, window.location.origin).href
+    try {
+      if (navigator.share) {
+        await navigator.share({ url })
+      } else {
+        await navigator.clipboard.writeText(url)
+        setStatus("Линкот е копиран.")
+      }
+      setShareLink("")
+    } catch {
+      setShareLink(url)
+    }
   }
 
   function toggleCard() {
@@ -202,335 +156,126 @@ export function JokeSite({
       drawCard()
       return
     }
+
+    if (!sharedJoke && visibleJoke && archiveLink.current) {
+      sendToArchive(archiveLink.current, () => {
+        setArchivedOpeningIndex(openingIndex)
+        setStatus("Дневниот виц е прочитан.")
+      })
+      return
+    }
+
     const closing = Boolean(visibleJoke)
-    const target = closing && !sharedJoke ? stashLink.current : null
-    const started = animateFlip(
+    animateFlip(
       () => {
         setShowCardBack(closing)
         return closing ? undefined : revealedJoke
       },
       closing ? -1 : 1,
-      closing ? undefined : revealedJoke,
-      target
-        ? {
-            target,
-            onArrive: () => {
-              setStashed(true)
-              setStatus("Card available in Штек.")
-              void notifyStashArrival(openingIndex)
-            },
-          }
-        : undefined
-    )
-    if (started && stashed) {
-      setStashed(false)
-      setStatus("")
-    }
-  }
-
-  async function vote(joke: Joke, value: number, inPanel: boolean) {
-    const show = inPanel ? setPanelStatus : setStatus
-    try {
-      const previous = readGame().ratings[joke.slug]
-      await rateJoke(joke.slug, value)
-      show(previous ? "Оценката е зачувана." : "Оценката е зачувана. +1 поен")
-    } catch {
-      show("Оценката не се зачува. Пробај пак.")
-    }
-  }
-
-  async function share(joke: Joke, inPanel: boolean) {
-    const url = new URL(
-      `${versionBase}/vic/${joke.slug}/`,
-      window.location.origin
-    ).href
-    try {
-      await navigator.clipboard.writeText(url)
-      setShareLink("")
-      const show = inPanel ? setPanelStatus : setStatus
-      show("Линкот е копиран.")
-    } catch {
-      setShareLink(url)
-    }
-  }
-
-  function openPanel(trigger: HTMLButtonElement) {
-    returnFocus.current = trigger
-    setPanelStatus("")
-    setShareLink("")
-    setPanelOpen(true)
-  }
-
-  function closePanel() {
-    setPanelOpen(false)
-    setPanelStatus("")
-    setShareLink("")
-  }
-
-  function actions(joke: Joke, inPanel = false) {
-    const rating = game.ratings[joke.slug] ?? 0
-    return (
-      <>
-        <div className="joke-actions">
-          <div className="stars" role="group" aria-label="Оцени го вицот">
-            {[1, 2, 3, 4, 5].map((value) => (
-              <Button
-                type="button"
-                key={value}
-                variant="ghost"
-                size="icon-lg"
-                className={value <= rating ? "star selected" : "star"}
-                aria-label={value === 1 ? "1 ѕвезда" : `${value} ѕвезди`}
-                aria-pressed={value === rating}
-                onClick={() => void vote(joke, value, inPanel)}
-              >
-                <Star className="size-6" />
-              </Button>
-            ))}
-          </div>
-          {inPanel && (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="Копирај линк до вицот"
-              onClick={() => void share(joke, inPanel)}
-            >
-              <Link2 />
-            </Button>
-          )}
-        </div>
-        {inPanel && shareLink && (
-          <Input
-            className="mt-3"
-            aria-label="Линк до вицот"
-            value={shareLink}
-            readOnly
-            onFocus={(event) => event.target.select()}
-          />
-        )}
-      </>
+      closing ? undefined : revealedJoke
     )
   }
 
   return (
     <>
       <a className="skip-link" href="#main">
-        {collection ? "Прескокни до колекцијата" : "Прескокни до вицот"}
+        Прескокни до вицот
       </a>
       <SiteHeader
-        current={collection ? "/shtek/" : sharedJoke ? undefined : "/"}
-        stashLinkRef={stashLink}
-        stashReceived={stashed}
+        current={sharedJoke ? undefined : "/"}
+        archiveLinkRef={archiveLink}
+        archiveReceived={archived}
       />
 
-      <main id="main" className={collection ? "shell collection-shell" : "shell"}>
-        {!collection && (
-          <section className="hero" aria-labelledby="hero-title">
-            <div className="hero-content">
-              <h1 id="hero-title">
-                {sharedJoke ? "Ти пратија" : "Отвори"} <em>виц.</em>
-              </h1>
-              <p className="hero-description">
-                {sharedJoke
-                  ? "Преврти ја картата да видиш што ти пратиле."
-                  : canReplay
-                    ? "Преврти ја картата и види што ти се паднало."
-                    : "Една карта на ден. Преврти ја и види што ти се паднало."}
-              </p>
-              {!sharedJoke && !canReplay && (
-                <p className="next-card">
-                  <Clock3 /> Нова карта на полноќ
-                </p>
-              )}
-            </div>
-
-            <CardStage
-              flip={flip}
-              joke={visibleJoke}
-              artwork={mysteryBack.artwork}
-              collectible={revealedJoke?.collectible}
-              onToggle={toggleCard}
-              preload
-              trackViewport={!sharedJoke}
-              stashed={stashed}
-              openLabel={
-                revealedJoke
-                  ? "Отвори ја картата повторно"
-                  : animation === "v3"
-                    ? "Open the pack"
-                    : "Отвори ја картата"
-              }
-              closeLabel={sharedJoke ? "Затвори ја картата" : "Send card to Штек"}
-            />
-
-            {(visibleJoke || flipping || stashed || (canReplay && revealedJoke)) && (
-              <div className="card-feedback">
-                {visibleJoke &&
-                  !flipping &&
-                  !sharedJoke &&
-                  actions(visibleJoke)}
-                {visibleJoke && !flipping && sharedJoke && (
-                  <Button
-                    variant="link"
-                    nativeButton={false}
-                    render={<Link href="/" />}
-                  >
-                    Мојот дневен виц
-                  </Button>
-                )}
-                {canReplay && revealedJoke && !flipping && (
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    onClick={drawCard}
-                    disabled={!canDraw}
-                  >
-                    Отвори нова карта
-                  </Button>
-                )}
-                {stashed && (
-                  <Button type="button" variant="link" size="sm" onClick={toggleCard}>
-                    Reopen card
-                  </Button>
-                )}
-                {flipping && !stashing && (
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    onClick={skipFlip}
-                  >
-                    Прескокни
-                  </Button>
-                )}
-              </div>
-            )}
-            <p className="stage-status" role="status">
-              {!panelOpen && status}
+      <main id="main" className="shell">
+        <section className="hero" aria-labelledby="hero-title">
+          <div className="hero-content">
+            <h1 id="hero-title">
+              {sharedJoke ? "Ти пратија" : "Отвори"} <em>виц.</em>
+            </h1>
+            <p className="hero-description">
+              {sharedJoke
+                ? "Преврти ја картата да видиш што ти пратиле."
+                : canReplay
+                  ? "Преврти ја картата и види што ти се паднало."
+                  : "Три вицеви на ден. Преврти ја картата и види што ти се паднало."}
             </p>
-          </section>
-        )}
-
-        {collection && (
-          <section className="archive" aria-labelledby="archive-title">
-            <div className="section-heading">
-              <h1 id="archive-title">
-                Штек<span>.</span>
-              </h1>
-              <p className="archive-subtitle">
-                Тука се сите карти со вицеви што си ги открил.
+            {!sharedJoke && !canReplay && (
+              <p className="next-card">
+                <Clock3 /> Нова карта на полноќ
               </p>
-              {!showCollectionPreview && (
-                <span className="archive-stats">
-                  {archive.length} {archive.length === 1 ? "карта" : "карти"}{" "}
-                  <span aria-hidden="true">/</span> {points}{" "}
-                  {points === 1 ? "поен" : "поени"}
-                </span>
+            )}
+          </div>
+
+          <CardStage
+            flip={flip}
+            joke={visibleJoke}
+            artwork={mysteryBack.artwork}
+            onToggle={toggleCard}
+            preload
+            trackViewport={!sharedJoke}
+            archived={archived}
+            loading={!sharedJoke && !day}
+            openLabel={
+              revealedJoke
+                ? "Отвори ја картата повторно"
+                : animation === "v3"
+                  ? "Open the pack"
+                  : "Отвори ја картата"
+            }
+            closeLabel={sharedJoke ? "Затвори ја картата" : "Испрати ја картата во Архива"}
+          />
+
+          {(visibleJoke || flipping || (canReplay && revealedJoke)) && (
+            <div className="card-feedback">
+              {visibleJoke && !flipping && !archived && (
+                <div className="card-actions">
+                  <div className="card-action-row">
+                    <FavoriteButton slug={visibleJoke.slug} favorite={game.favorites.includes(visibleJoke.slug)} iconOnly />
+                    <Button type="button" variant="outline" aria-label="Сподели виц" onClick={() => void shareJoke(visibleJoke)}>
+                      <Share2 aria-hidden="true" />
+                    </Button>
+                  </div>
+                  {!sharedJoke && <Button type="button" onClick={drawCard} disabled={!canDraw}>Види уште еден</Button>}
+                  {!sharedJoke && <p className="card-action-count">{Math.min(openedToday, 3)}/3 отворени вицеви</p>}
+                  {shareLink && <Input aria-label="Линк до вицот" value={shareLink} readOnly onFocus={(event) => event.target.select()} />}
+                </div>
               )}
-            </div>
-            {collectionCards.length ? (
-              <ul className="archive-cards">
-                {collectionCards.map((card) => (
-                    <li key={card.id}>
-                      <button
-                        type="button"
-                        className={`card-face card-back archive-card${card.collectible ? " collected-card-back" : ""}`}
-                        data-in-flight={
-                          (panelOpen &&
-                            archiveCard?.id === card.id) ||
-                          undefined
-                        }
-                        aria-label={`View card back: ${card.label}`}
-                        onClick={(event) => {
-                          setArchiveCard({
-                            ...card,
-                            origin: event.currentTarget.getBoundingClientRect(),
-                          })
-                          openPanel(event.currentTarget)
-                        }}
-                      >
-                        {card.collectible ? (
-                          <CollectedCardArtwork collectible={card.collectible} />
-                        ) : (
-                          <PackArtwork artwork={card.artwork} />
-                        )}
-                        {(card.count ?? 0) > 1 && (
-                          <Badge variant="secondary" className="repeat-count">
-                            ×{card.count}
-                          </Badge>
-                        )}
-                      </button>
-                    </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="archive-empty">
-                <LockKeyhole aria-hidden="true" />
-                <p>Отвори ја првата карта и ќе те чека тука.</p>
+              {visibleJoke && !flipping && sharedJoke && (
                 <Button
                   variant="link"
                   nativeButton={false}
                   render={<Link href="/" />}
                 >
-                  Назад до картата
+                  Мојот дневен виц
                 </Button>
-              </div>
-            )}
-          </section>
-        )}
-      </main>
-
-      <SiteFooter />
-
-      <Dialog
-        open={panelOpen}
-        onOpenChange={(open) => {
-          if (!open) closePanel()
-        }}
-      >
-        <DialogContent
-          className="collection-card-dialog"
-          overlayClassName="collection-card-backdrop"
-          showCloseButton={false}
-          finalFocus={returnFocus}
-        >
-          <DialogTitle className="sr-only">
-            {archiveCard?.label ?? "Collection card back"}
-          </DialogTitle>
-          <DialogClose
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="collection-card-close"
-                aria-label="Close card"
-              />
-            }
-          >
-            <X aria-hidden="true" />
-          </DialogClose>
-          {archiveCard && (
-            <CollectionCardBack
-              artwork={archiveCard.artwork}
-              collectible={archiveCard.collectible}
-              origin={archiveCard.origin}
-            >
-              {archiveCard.joke && (
-                <>
-                  {actions(archiveCard.joke, true)}
-                  <p className="modal-status" role="status">
-                    {panelStatus}
-                  </p>
-                </>
               )}
-            </CollectionCardBack>
+              {archived && (
+                <Button type="button" variant="link" size="sm" onClick={() => {
+                  setArchivedOpeningIndex(null)
+                  setStatus("")
+                }}>
+                  Види го вицот
+                </Button>
+              )}
+              {flipping && !flyingToArchive && (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  onClick={skipFlip}
+                >
+                  Прескокни
+                </Button>
+              )}
+            </div>
           )}
-        </DialogContent>
-      </Dialog>
-
+          <p className="stage-status" role="status">
+            {status}
+          </p>
+        </section>
+      </main>
+      <SiteFooter />
     </>
   )
 }
