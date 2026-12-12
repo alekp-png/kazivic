@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, type MouseEvent } from "react"
 import Link from "next/link"
 import { UserRound } from "lucide-react"
 import { JokeSubmission } from "@/components/joke-submission"
+import { SiteWordmark } from "@/components/site-wordmark"
 import { Button } from "@/components/ui/button"
 
 const navItems = [
@@ -67,13 +68,7 @@ export function SiteHeader({
   return (
     <header className="site-header site-header-branded" lang={english ? "en" : undefined}>
       <div className="site-header-inner">
-        <Link
-          href="/"
-          className="wordmark"
-          aria-label={english ? "Vidivic home" : "Види виц, почетна"}
-        >
-          види<span>виц</span>
-        </Link>
+        <SiteWordmark english={english} />
         <nav
           ref={navRef}
           aria-label={english ? "Main navigation" : "Главна навигација"}

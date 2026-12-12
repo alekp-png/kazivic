@@ -1,15 +1,10 @@
 import Link from "next/link"
+import { SiteWordmark } from "@/components/site-wordmark"
 
 export function SiteFooter({ english = false }: { english?: boolean }) {
   return (
     <footer className="shell site-footer" lang={english ? "en" : undefined}>
-      <Link
-        href="/"
-        className="wordmark"
-        aria-label={english ? "Vidivic home" : "Види виц, почетна"}
-      >
-        види<span>виц</span>
-      </Link>
+      <SiteWordmark english={english} />
       <span>
         {english ? "Macedonian humor · 18+" : "Македонски хумор · 18+"}
       </span>

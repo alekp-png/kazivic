@@ -4,7 +4,9 @@ import { undiscoveredCardbacks } from "@/lib/undiscovered-cardbacks"
 
 const versionBase = process.env.NEXT_PUBLIC_KAZIVIC_VERSION_BASE ?? ""
 const packSparks = Array.from({ length: 14 }, (_, index) => index)
-const inflationBounds = { x: -0.3, y: -0.3, width: 1.6, height: 1.6 }
+const inflationMapBounds = { x: -0.3, y: -0.3, width: 1.6, height: 1.6 }
+// The strongest swell moves pixels by at most 26.62% along either axis.
+const inflationBounds = { x: -0.275, y: -0.275, width: 1.55, height: 1.55 }
 
 export function PackArtwork({
   preload = false,
@@ -80,7 +82,7 @@ export function PackBurstArtwork({
             >
               {/* Red bends the sides and green bends the top and bottom. The corners stay anchored. */}
               <feImage
-                {...inflationBounds}
+                {...inflationMapBounds}
                 href={`${versionBase}/pack-inflation-map.png`}
                 preserveAspectRatio="none"
                 result="pressure"
@@ -104,16 +106,18 @@ export function PackBurstArtwork({
         <span className="pack-edge pack-edge-right" />
         <span className="pack-edge pack-edge-top" />
         <span className="pack-edge pack-edge-bottom" />
-        <span className="card-back pack-surface">
-          <PackArtwork artwork={artwork} preload={preload} traceFrame={rarityBurst} />
-          <span className="pack-seam" />
+        <span className="pack-front">
+          <span className="card-back pack-surface">
+            <PackArtwork artwork={artwork} preload={preload} traceFrame={rarityBurst} />
+            <span className="pack-seam" />
+          </span>
+          {rarityBurst && (
+            <svg className="pack-outline-stroke" aria-hidden="true">
+              <path pathLength="1" strokeDasharray="1 1" strokeDashoffset="1" />
+              <path pathLength="1" strokeDasharray="1 1" strokeDashoffset="1" />
+            </svg>
+          )}
         </span>
-        {rarityBurst && (
-          <svg className="pack-outline-stroke" aria-hidden="true">
-            <path pathLength="1" strokeDasharray="1 1" strokeDashoffset="1" />
-            <path pathLength="1" strokeDasharray="1 1" strokeDashoffset="1" />
-          </svg>
-        )}
       </span>
       <span className="pack-fragments" aria-hidden="true">
         {(rarityBurst ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map((piece) => (

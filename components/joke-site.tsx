@@ -267,6 +267,7 @@ export function JokeSite({ sharedJoke, entries = [] }: { sharedJoke?: Joke; entr
           edgeFade={0.22}
           intro={false}
           interactive={false}
+          paused={flipping}
         />
       )}
       {!sharedJoke && background === "v3" && <DotPattern />}

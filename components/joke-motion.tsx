@@ -61,7 +61,7 @@ export function animateViewportBurst(
     .invertSelf()
   const exitMargin = inverseTilt ? clearance * 1.25 : clearance
   const directions = [-145, -35, 145, 35, -90]
-  const surface = pack.querySelector(".pack-surface")
+  const surface = pack.querySelector(".pack-front")
   const pressureFilter = pack.querySelector(".pack-inflation-filter filter")
   const displacement = pressureFilter?.querySelector("feDisplacementMap")
   const pressurePop = Boolean(surface && displacement)
@@ -71,9 +71,8 @@ export function animateViewportBurst(
 
   if (surface && displacement && pressureFilter) {
     const filter = `url("#${pressureFilter.id}")`
-    const outline = pack.querySelector(".pack-outline-stroke")
     timeline
-      .set(outline ? [surface, outline] : surface, { filter }, swellStart)
+      .set(surface, { filter }, swellStart)
       .to(displacement, {
         attr: { scale: 0.44 * swellMultiplier },
         duration: swellDuration,
@@ -142,7 +141,7 @@ export function animateViewportBurst(
     const { host } = innerCard
     const settleDuration = 0.4
     timeline
-      .set(host, { "--pack-face-filter": `url("#${pressureFilter.id}")` }, swellStart)
+      .set(host, { "--pack-face-filter": `url("#${pressureFilter.id}")` }, "viewport-burst")
       .to(displacement, {
         attr: { scale: 0 },
         duration: settleDuration,

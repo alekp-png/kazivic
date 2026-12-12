@@ -19,6 +19,7 @@
   cursor: pointer;
 }
 .pack-shell,
+.pack-front,
 .pack-surface,
 .pack-reverse,
 .pack-fragments,
@@ -37,7 +38,7 @@
   --pack-inflation: 1;
   scale: var(--pack-width) var(--pack-height) var(--pack-inflation);
 }
-.pack-surface {
+.pack-front {
   transform: translateZ(var(--pack-half-depth));
 }
 .pack-inflation-filter {
@@ -193,7 +194,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  transform: translateZ(calc(var(--pack-half-depth) + .25px));
   z-index: 3;
 }
 .pack-halo,

@@ -113,7 +113,7 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
     const displacement = pack.querySelector(".pack-inflation-filter feDisplacementMap")
     if (displacement) {
       displacement.setAttribute("scale", "0")
-      pack.querySelector<HTMLElement>(".pack-surface")?.style.removeProperty("filter")
+      pack.querySelector<HTMLElement>(".pack-front")?.style.removeProperty("filter")
     }
     gsap.set(
       pack.querySelectorAll(

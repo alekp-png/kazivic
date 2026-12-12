@@ -227,6 +227,7 @@ const CursorGrid = ({
   edgeFade = 0.2,
   intro = true,
   interactive = true,
+  paused = false,
   lightMode = false,
   dpr = undefined,
   children = undefined,
@@ -236,6 +237,7 @@ const CursorGrid = ({
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const wakeRef = useRef(null);
+  const pausedRef = useRef(paused);
   const ink = lightMode ? '#18181b' : '#ffffff';
   const settings = {
     cellSize: Math.max(8, cellSize),
@@ -263,6 +265,10 @@ const CursorGrid = ({
   };
   const settingsRef = useRef(settings);
   useLayoutEffect(() => { settingsRef.current = settings; });
+  useLayoutEffect(() => {
+    pausedRef.current = paused;
+    wakeRef.current?.();
+  }, [paused]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -446,7 +452,7 @@ const CursorGrid = ({
 
     const frame = now => {
       raf = 0;
-      if (!visible || document.hidden) return;
+      if (pausedRef.current || !visible || document.hidden) return;
       const s = settingsRef.current;
       const dt = last ? clamp((now - last) / 1000, 0, 1 / 20) : 1 / 60;
       last = now;
@@ -493,7 +499,7 @@ const CursorGrid = ({
     };
 
     function wake() {
-      if (!raf && visible && !document.hidden) {
+      if (!raf && !pausedRef.current && visible && !document.hidden) {
         last = 0;
         raf = requestAnimationFrame(frame);
       }
@@ -563,6 +569,11 @@ const CursorGrid = ({
     container.dataset.gridReady = '';
     wake();
     wakeRef.current = () => {
+      if (pausedRef.current) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        return;
+      }
       const s = settingsRef.current;
       if (s.cellSize !== view.cellSize) rebuild();
       dirty = true;
