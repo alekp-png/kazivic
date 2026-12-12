@@ -11,23 +11,23 @@ import { SiteHeader } from "@/components/site-header"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { readGame, readServerGame, repeatDraws, subscribeGame } from "@/lib/daily-game"
-import { getJokeText, readCatalog, readServerCatalog, subscribeCatalog } from "@/lib/joke-catalog"
-import { developmentJoke, jokes, type Joke } from "@/lib/jokes"
+import { readGame, readServerGame, subscribeGame } from "@/lib/daily-game"
+import { catalogEntryToJoke, getEnabledCatalogEntries, readCatalog, readServerCatalog, subscribeCatalog, type CatalogEntry } from "@/lib/joke-catalog"
+import type { Joke } from "@/lib/jokes"
 
-const availableJokes = repeatDraws ? [...jokes, developmentJoke] : jokes
 const versionBase = process.env.NEXT_PUBLIC_KAZIVIC_VERSION_BASE ?? ""
 
-export function FavoriteJokes() {
+export function FavoriteJokes({ entries }: { entries: CatalogEntry[] }) {
   const game = useSyncExternalStore(subscribeGame, readGame, readServerGame)
   const catalog = useSyncExternalStore(subscribeCatalog, readCatalog, readServerCatalog)
   const [selected, setSelected] = useState<{ slug: string; origin: DOMRectReadOnly } | null>(null)
   const [shareLink, setShareLink] = useState("")
   const [status, setStatus] = useState("")
   const returnFocus = useRef<HTMLElement | null>(null)
+  const enabledEntries = new Map(getEnabledCatalogEntries(entries, catalog).map((entry) => [entry.id, entry]))
   const favorites = game.favorites.flatMap((slug) => {
-    const joke = availableJokes.find((item) => item.slug === slug)
-    return joke && !catalog[slug]?.deleted ? [getJokeText(joke, catalog)] : []
+    const entry = enabledEntries.get(slug)
+    return entry ? [catalogEntryToJoke(entry)] : []
   })
   const activeJoke = favorites.find((joke) => joke.slug === selected?.slug)
 

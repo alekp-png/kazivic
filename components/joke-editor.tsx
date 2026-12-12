@@ -1,21 +1,23 @@
 "use client"
 
 import { PencilLine, Plus, Trash2 } from "lucide-react"
-import { useRef, useState, useSyncExternalStore, type FormEvent } from "react"
 import { Badge } from "@/components/ui/badge"
+import { useRef, useState, useSyncExternalStore, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import {
   readCatalog,
+  catalogTags,
+  getCatalogEntries,
   readServerCatalog,
   saveCatalogEntry,
   subscribeCatalog,
+  usesProjectCatalog,
   type CatalogEntry,
   type JokeText,
 } from "@/lib/joke-catalog"
-import { categories } from "@/lib/jokes"
 
 const blank: JokeText = { text: "", tag: "Фора" }
 
@@ -31,12 +33,11 @@ export function JokeEditor({ entries }: { entries: CatalogEntry[] }) {
   const [saving, setSaving] = useState(false)
   const [lastDeleted, setLastDeleted] = useState<CatalogEntry | null>(null)
   const undoButton = useRef<HTMLButtonElement>(null)
+  const catalogEntries = getCatalogEntries(entries, edits)
   const catalog = [
-    ...entries.map((entry) => ({ ...entry, ...edits[entry.id] })),
-    ...Object.entries(edits)
-      .filter(([id]) => id.startsWith("local-"))
-      .map(([id, entry]) => ({ id, ...entry })),
-  ].filter(({ id }) => !edits[id]?.deleted)
+    ...catalogEntries.filter((entry) => entry.id.startsWith("local-")).reverse(),
+    ...catalogEntries.filter((entry) => !entry.id.startsWith("local-")),
+  ]
 
   function edit(id: string, entry: JokeText) {
     setDraft(entry)
@@ -90,13 +91,13 @@ export function JokeEditor({ entries }: { entries: CatalogEntry[] }) {
             className="w-full"
             value={draft.tag}
             onChange={(event) => {
-              const tag = categories.find(
+              const tag = catalogTags.find(
                 (category) => category === event.target.value
               )
               if (tag) setDraft({ ...draft, tag })
             }}
           >
-            {categories.map((tag) => (
+            {catalogTags.map((tag) => (
               <NativeSelectOption key={tag} value={tag}>
                 {tag}
               </NativeSelectOption>
@@ -136,7 +137,7 @@ export function JokeEditor({ entries }: { entries: CatalogEntry[] }) {
       <div className="catalog-header">
         <div>
           <h1 id="catalog-title">Вицеви</h1>
-          <p>Промените се зачувуваат во овој прелистувач.</p>
+          <p>{usesProjectCatalog ? "Промените се зачувуваат во проектот." : "Промените се зачувуваат во овој прелистувач."}</p>
         </div>
         <Button
           type="button"
@@ -168,7 +169,7 @@ export function JokeEditor({ entries }: { entries: CatalogEntry[] }) {
       )}
       <ul className="catalog-list">
         {catalog.map((entry) => (
-          <li key={entry.id}>
+          <li key={entry.id} data-catalog-id={entry.id}>
             <Card>
               <CardContent>
                 {selection === entry.id ? (
@@ -176,7 +177,7 @@ export function JokeEditor({ entries }: { entries: CatalogEntry[] }) {
                 ) : (
                   <>
                     <div className="catalog-row">
-                      <Badge variant="secondary">{entry.tag}</Badge>
+                      <Badge variant={entry.tag === "Disabled" ? "destructive" : "secondary"}>{entry.tag}</Badge>
                       <Button
                         type="button"
                         variant="ghost"

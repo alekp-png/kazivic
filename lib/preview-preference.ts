@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
+import { hasPreviewControls, previewStorageKey, savedPreviewPreferences } from "./saved-preview"
 
-const isCurrentPreview = !process.env.NEXT_PUBLIC_KAZIVIC_VERSION_BASE
 
 export function createPreviewPreference<T extends string>(
   storageKey: string,
@@ -8,19 +8,21 @@ export function createPreviewPreference<T extends string>(
   defaultValue: T,
   { currentOnly = true }: { currentOnly?: boolean } = {}
 ) {
-  const available = !currentOnly || isCurrentPreview
+  const available = !currentOnly || hasPreviewControls
+  const initialValue = options.find(({ id }) => id === savedPreviewPreferences?.[storageKey])?.id ?? defaultValue
+  storageKey = previewStorageKey(storageKey)
   const listeners = new Set<() => void>()
   let sessionValue: T | undefined
 
   function read() {
-    if (!available) return defaultValue
+    if (!available) return initialValue
     if (sessionValue) return sessionValue
     try {
       const saved = window.localStorage.getItem(storageKey)
-      if (saved === null) return defaultValue
-      return options.find(({ id, aliases }) => id === saved || aliases?.includes(saved))?.id ?? defaultValue
+      if (saved === null) return initialValue
+      return options.find(({ id, aliases }) => id === saved || aliases?.includes(saved))?.id ?? initialValue
     } catch {
-      return defaultValue
+      return initialValue
     }
   }
 
@@ -37,7 +39,7 @@ export function createPreviewPreference<T extends string>(
   }
 
   function usePreference() {
-    return useSyncExternalStore(subscribe, read, () => defaultValue)
+    return useSyncExternalStore(subscribe, read, () => initialValue)
   }
 
   function select(value: T) {

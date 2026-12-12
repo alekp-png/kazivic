@@ -13,9 +13,9 @@ import {
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { readDraft, saveDraft, type Draft } from "@/lib/daily-game"
-import { categories } from "@/lib/jokes"
 
 const emptyDraft: Draft = { text: "", category: "" }
+const submissionCategories = ["Виц", "Фора"] as const
 
 export function JokeSubmission() {
   const [draft, setDraft] = useState(emptyDraft)
@@ -24,7 +24,7 @@ export function JokeSubmission() {
   function submitDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const text = draft.text.trim()
-    if (!text || !categories.some((category) => category === draft.category)) {
+    if (!text || !submissionCategories.some((category) => category === draft.category)) {
       setStatus("Внеси текст и ознака.")
       return
     }
@@ -39,7 +39,8 @@ export function JokeSubmission() {
     <Dialog
       onOpenChange={(open) => {
         if (open) {
-          setDraft(readDraft() ?? emptyDraft)
+          const saved = readDraft()
+          setDraft(saved ? { ...saved, category: saved.category && !submissionCategories.some((category) => category === saved.category) ? "Виц" : saved.category } : emptyDraft)
           setStatus("")
         }
       }}
@@ -90,7 +91,7 @@ export function JokeSubmission() {
               <NativeSelectOption value="" disabled>
                 Избери категорија
               </NativeSelectOption>
-              {categories.map((category) => (
+              {submissionCategories.map((category) => (
                 <NativeSelectOption key={category}>{category}</NativeSelectOption>
               ))}
             </NativeSelect>

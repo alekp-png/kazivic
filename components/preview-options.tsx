@@ -13,6 +13,7 @@ export function PreviewOptions<T extends string>({
   options,
   value,
   onSelect,
+  afterOptions,
 }: {
   className: string
   label: string
@@ -22,6 +23,7 @@ export function PreviewOptions<T extends string>({
   options: readonly { id: T; label: string; version?: string }[]
   value: T
   onSelect: (value: T) => void
+  afterOptions?: (open: boolean) => ReactNode
 }) {
   return (
     <PreviewWidget
@@ -30,32 +32,37 @@ export function PreviewOptions<T extends string>({
       panelLabel={panelLabel}
       icon={icon}
     >
-      {(open) =>
-        options.map(({ id, label, version }) => (
-          <label
-            key={id}
-            className={buttonVariants({
-              size: "sm",
-              variant: value === id ? "secondary" : "ghost",
-              className: "preview-option",
-            })}
-            title={label}
-            lang="en"
-          >
-            <input
-              className="sr-only"
-              type="radio"
-              name={name}
-              value={id}
-              checked={value === id}
-              tabIndex={open ? undefined : -1}
-              onChange={() => onSelect(id)}
-            />
-            {version ?? id}
-            <span className="sr-only"> {label}</span>
-          </label>
-        ))
-      }
+      {(open) => (
+        <>
+          <div className="preview-option-list">
+          {options.map(({ id, label, version }) => (
+            <label
+              key={id}
+              className={buttonVariants({
+                size: "sm",
+                variant: value === id ? "secondary" : "ghost",
+                className: "preview-option",
+              })}
+              title={label}
+              lang="en"
+            >
+              <input
+                className="sr-only"
+                type="radio"
+                name={name}
+                value={id}
+                checked={value === id}
+                tabIndex={open ? undefined : -1}
+                onChange={() => onSelect(id)}
+              />
+              {version ?? id}
+              <span className="sr-only"> {label}</span>
+            </label>
+          ))}
+          </div>
+          {afterOptions?.(open)}
+        </>
+      )}
     </PreviewWidget>
   )
 }

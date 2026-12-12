@@ -41,6 +41,7 @@ export function animateViewportBurst(
     tilt?: CardTilt
     tiltSettle?: { hold: number; duration: number }
     swellMultiplier?: number
+    swellEase?: string
   }
 ) {
   const shell = pack.querySelector(".pack-shell")
@@ -70,14 +71,13 @@ export function animateViewportBurst(
 
   if (surface && displacement && pressureFilter) {
     const filter = `url("#${pressureFilter.id}")`
-    const glow = pack.querySelector(".pack-rarity-glow")
-    if (glow) timeline.set(glow, { "--pack-glow-displacement": filter }, swellStart)
+    const outline = pack.querySelector(".pack-outline-stroke")
     timeline
-      .set(surface, { filter }, swellStart)
+      .set(outline ? [surface, outline] : surface, { filter }, swellStart)
       .to(displacement, {
         attr: { scale: 0.44 * swellMultiplier },
         duration: swellDuration,
-        ease: "power2.in",
+        ease: innerCard?.swellEase ?? "power2.in",
       }, swellStart)
   } else {
     timeline.to(shell, {

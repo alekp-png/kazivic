@@ -1,5 +1,4 @@
-import { readCatalog } from "./joke-catalog"
-import { developmentJoke, jokes, marathonJoke } from "./jokes"
+import { catalogEntryToJoke, getEnabledCatalogEntries, readCatalog, refreshProjectCatalog, type CatalogEntry } from "./joke-catalog"
 
 type Opening = { day: string; slug: string }
 export type Game = {
@@ -10,7 +9,6 @@ export type Game = {
 export type Draft = { text: string; category: string }
 
 export const repeatDraws = process.env.NEXT_PUBLIC_KAZIVIC_PREVIEW === "true"
-export const previewDeck = [marathonJoke, developmentJoke]
 
 const storageKey = "kazivic:game:v2"
 const draftKey = "kazivic:draft:v2"
@@ -91,35 +89,24 @@ async function changeGame(update: (game: Game) => Game) {
   }
 }
 
-export function nextPreviewJoke(game: Game, day: string) {
-  const latest = game.openings.findLast(
-    (opening) => opening.day === day && previewDeck.some(({ slug }) => slug === opening.slug)
-  )
-  return latest?.slug === marathonJoke.slug ? developmentJoke : marathonJoke
+export function randomCatalogJoke(entries: CatalogEntry[], excludedSlugs: readonly string[] = []) {
+  const available = getEnabledCatalogEntries(entries, readCatalog()).filter(({ id }) => !excludedSlugs.includes(id))
+  const selected = available[Math.floor(Math.random() * available.length)]
+  if (!selected) throw new Error("No jokes are available in the deck.")
+  return catalogEntryToJoke(selected)
 }
 
-export function openDailyCard() {
+export async function openDailyCard(entries: CatalogEntry[], selectedSlug: string, previewGroupCount = 0) {
+  await refreshProjectCatalog()
   return changeGame((game) => {
     const day = skopjeDay()
     const today = game.openings.filter((opening) => opening.day === day)
-    if (today.length >= 3 && !repeatDraws) return game
-    if (repeatDraws) {
-      const { slug } = nextPreviewJoke(game, day)
-      return { ...game, openings: [...game.openings, { day, slug }] }
-    }
-
-    // Cycle through unseen cards first and avoid immediate repeats when the deck runs out.
-    const seen = new Set(today.map((opening) => opening.slug))
-    const last = today.at(-1)?.slug
-    const catalog = readCatalog()
-    const available = jokes.filter((joke) => !catalog[joke.slug]?.deleted)
-    const unseen = available.filter((joke) => !seen.has(joke.slug))
-    const pool = unseen.length
-      ? unseen
-      : available.filter((joke) => joke.slug !== last)
-    const slate = pool[Math.floor(Math.random() * pool.length)] ?? available[0]
-    if (!slate) throw new Error("No jokes are available in the deck.")
-    return { ...game, openings: [...game.openings, { day, slug: slate.slug }] }
+    if (today.length >= 3 && !repeatDraws) throw new Error("Today's cards have already been opened.")
+    const currentGroup = repeatDraws ? (previewGroupCount ? today.slice(-previewGroupCount) : []) : today
+    if (currentGroup.some((opening) => opening.slug === selectedSlug)) throw new Error("This joke has already been opened in this set.")
+    const entry = getEnabledCatalogEntries(entries, readCatalog()).find(({ id }) => id === selectedSlug)
+    if (!entry) throw new Error("The selected joke is no longer available.")
+    return { ...game, openings: [...game.openings, { day, slug: entry.id }] }
   })
 }
 

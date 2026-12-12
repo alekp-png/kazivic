@@ -4,6 +4,20 @@
 .version-switcher.card-animation-widget {
   bottom: calc(max(0.5rem, env(safe-area-inset-bottom)) + 6.5rem);
 }
+.preview-option-list { display: contents; }
+.card-animation-widget .version-buttons { flex-direction: column; }
+.card-animation-widget .preview-option-list { display: flex; gap: .25rem; }
+.line-load-options {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding-block-start: .25rem;
+  padding-inline: .5rem;
+  border-block-start: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: .875rem;
+}
+.swelling-ease-options { flex-wrap: wrap; }
 .version-switcher.card-tilt-widget {
   bottom: calc(max(0.5rem, env(safe-area-inset-bottom)) + 9.75rem);
 }
@@ -63,7 +77,7 @@
 
 .joke-card[data-centered-face] {
   border: 1px solid rgb(255 255 255 / 10%);
-  background: #151a1c;
+  background: var(--card);
   box-shadow: none;
 }
 
@@ -76,17 +90,27 @@
 
 .joke-card[data-centered-face] .joke-copy {
   position: absolute;
-  inset-block-start: 38.81%;
-  inset-inline-start: 13.98%;
-  width: 69.53%;
-  gap: 7.73cqw;
+  inset: 13% 14% 20%;
+  width: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 16px;
+  overflow-y: auto;
+  scrollbar-width: none;
   color: white;
-  font-size: 7.03cqw;
-  font-weight: 700;
-  letter-spacing: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -.01em;
   line-height: 1.1;
   text-align: center;
 }
+.joke-card[data-centered-face] .joke-copy::-webkit-scrollbar { display: none; }
+.joke-card[data-centered-face] .joke-copy > * { flex-shrink: 0; }
+.joke-card[data-centered-face] .joke-copy[data-scrollable] { z-index: 2; }
+.joke-card[data-centered-face] .joke-copy[data-scrollable]::after { content: ""; display: block; flex: 0 0 24px; }
+.joke-scroll-fade { position: absolute; z-index: 3; inset: auto 14% 20%; height: 24px; background: linear-gradient(transparent, var(--card)); pointer-events: none; }
 
 .joke-card[data-centered-face] .joke-copy p {
   letter-spacing: inherit;
@@ -115,6 +139,24 @@
   width: 9.14cqw;
   margin-inline: auto;
 }
-.joke-card[data-centered-face][data-card-quote] .joke-copy {
-  inset-block-start: 25.875%;
+.joke-card[data-card-quote]::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 2.36%;
+  width: 14.14%;
+  height: 3.92%;
+  transform: translateX(-50%);
+  background: var(--card);
+  pointer-events: none;
+}
+.joke-card[data-card-quote] .joke-rarity-icon {
+  position: absolute;
+  z-index: 2;
+  top: 94.71%;
+  left: 50%;
+  width: 6.875%;
+  height: auto;
+  transform: translateX(-50%);
 }

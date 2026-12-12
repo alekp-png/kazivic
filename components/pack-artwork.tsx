@@ -1,5 +1,4 @@
 import Image from "next/image"
-import { Sparkle } from "lucide-react"
 import { useId } from "react"
 import { undiscoveredCardbacks } from "@/lib/undiscovered-cardbacks"
 
@@ -10,20 +9,28 @@ const inflationBounds = { x: -0.3, y: -0.3, width: 1.6, height: 1.6 }
 export function PackArtwork({
   preload = false,
   english = false,
+  traceFrame = false,
   artwork = undiscoveredCardbacks[0].artwork,
 }: {
   preload?: boolean
   english?: boolean
+  traceFrame?: boolean
   artwork?: string
 }) {
   return (
-    <>
-      <span className="card-frame" aria-hidden="true" />
-      <span className="card-top" aria-hidden="true">
-        <Sparkle /> {english ? "KV" : "КВ"}
-      </span>
+    <span className="pack-artwork" aria-hidden="true">
+      <span className="pack-artwork-frame" />
+      {traceFrame && (
+        <svg className="pack-inner-stroke" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path pathLength="1" strokeDasharray="1 1" strokeDashoffset="1" d="M42 99.85H5.22A5.07 3.92 0 0 1 .15 95.93V4.07A5.07 3.92 0 0 1 5.22 .15H50" />
+          <path pathLength="1" strokeDasharray="1 1" strokeDashoffset="1" d="M58 99.85H94.78A5.07 3.92 0 0 0 99.85 95.93V4.07A5.07 3.92 0 0 0 94.78 .15H50" />
+        </svg>
+      )}
+      <span className="pack-artwork-logo">{english ? <>vidi<span>vic</span></> : <>види<span>виц</span></>}</span>
+      <Image className="pack-artwork-star pack-artwork-star-top" src={`${versionBase}/cardbacks/star-top.png`} alt="" width={205} height={215} />
+      <Image className="pack-artwork-star pack-artwork-star-bottom" src={`${versionBase}/cardbacks/star-bottom.png`} alt="" width={177} height={189} />
       <Image
-        className="card-art"
+        className="pack-artwork-face"
         src={`${versionBase}${artwork}`}
         alt=""
         width={768}
@@ -31,22 +38,19 @@ export function PackArtwork({
         preload={preload}
         draggable={false}
       />
-      <span className="card-label" aria-hidden="true">
-        {english ? "kazhivic." : "каживиц."}
-      </span>
-      <span className="card-bottom" aria-hidden="true">
-        <Sparkle /> {english ? "KV" : "КВ"}
-      </span>
-    </>
-  )
-}
-
-function RarityTrace({ glow = false }: { glow?: boolean }) {
-  return (
-    <svg className={glow ? "pack-rarity-trace pack-rarity-glow" : "pack-rarity-trace"} viewBox="0 0 100 125" aria-hidden="true">
-      <path pathLength="1" d="M50 124.5H6Q.5 124.5 .5 119V6Q.5 .5 6 .5H50" />
-      <path pathLength="1" d="M50 124.5H94Q99.5 124.5 99.5 119V6Q99.5 .5 94 .5H50" />
-    </svg>
+      {traceFrame && (
+        <span className="pack-artwork-face pack-artwork-tint" style={{ maskImage: `url(${versionBase}${artwork})` }} />
+      )}
+      <Image className="pack-artwork-ornament" src={`${versionBase}/cardbacks/ornament.svg`} alt="" width={88} height={40} />
+      {traceFrame && ["star", "left-dot", "right-dot"].map((part) => (
+        <span
+          key={part}
+          className="pack-artwork-ornament pack-ornament-accent"
+          data-ornament-part={part}
+          style={{ maskImage: `url(${versionBase}/cardbacks/ornament.svg)` }}
+        />
+      ))}
+    </span>
   )
 }
 
@@ -55,13 +59,11 @@ export function PackBurstArtwork({
   preload,
   rarityBurst = false,
   pressurePop = false,
-  outerGlow = false,
 }: {
   artwork?: string
   preload?: boolean
   rarityBurst?: boolean
   pressurePop?: boolean
-  outerGlow?: boolean
 }) {
   const inflationId = useId()
 
@@ -102,12 +104,16 @@ export function PackBurstArtwork({
         <span className="pack-edge pack-edge-right" />
         <span className="pack-edge pack-edge-top" />
         <span className="pack-edge pack-edge-bottom" />
-        {outerGlow && <RarityTrace glow />}
         <span className="card-back pack-surface">
-          <PackArtwork artwork={artwork} preload={preload} />
+          <PackArtwork artwork={artwork} preload={preload} traceFrame={rarityBurst} />
           <span className="pack-seam" />
-          {rarityBurst && <RarityTrace />}
         </span>
+        {rarityBurst && (
+          <svg className="pack-outline-stroke" aria-hidden="true">
+            <path pathLength="1" strokeDasharray="1 1" strokeDashoffset="1" />
+            <path pathLength="1" strokeDasharray="1 1" strokeDashoffset="1" />
+          </svg>
+        )}
       </span>
       <span className="pack-fragments" aria-hidden="true">
         {(rarityBurst ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map((piece) => (

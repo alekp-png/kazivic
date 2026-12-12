@@ -108,11 +108,16 @@
 .design-space-bar { display: block; width: calc(var(--spacing) * var(--design-step)); height: 1.25rem; border-radius: .25rem; background: var(--caption-accent); }
 .design-type-list li { grid-template-columns: minmax(8rem, 25%) minmax(0, 1fr); }
 .design-type-meta { display: grid; gap: .25rem; font-size: .875rem; }
+.design-font-tabs { margin-block-start: 1rem; }
 .design-type-hero { font-size: clamp(2rem, 6vw, 4rem); font-weight: 700; line-height: 1; }
 .design-type-heading { font-size: 2.5rem; font-weight: 700; line-height: 1.1; }
 .design-type-wordmark { font-size: 1.5rem; font-weight: 700; }
 .design-type-joke { font-size: 1.125rem; line-height: 1.55; }
-.design-type-body { font-size: 1rem; line-height: 1.6; }
+.design-body-heading { margin-block-start: 2rem; font-size: 1.25rem; font-weight: 700; }
+.design-type-group { padding-block: 1rem; border-bottom: 1px solid var(--border); }
+.design-type-group li { border-bottom: 0; }
+.design-type-headline-sample { line-height: 1.1; overflow-wrap: anywhere; }
+.design-type-body { line-height: 1.6; }
 .design-type-detail { font-size: .875rem; font-weight: 700; }
 .design-type-mono { font: .875rem var(--font-mono), monospace; }
 
@@ -171,7 +176,7 @@
   padding: 0;
   overflow: hidden;
   border-radius: 7.03% / 5.625%;
-  background: #151a1c;
+  background: var(--card);
   box-shadow: inset 0 0 0 max(1px, .39cqw) rgb(77 95 102 / 10%);
 }
 .design-rarity-frame,
@@ -203,9 +208,9 @@
   width: 69.53%;
   translate: -50% 0;
   color: white;
-  font-size: 7.03125cqw;
-  font-weight: 700;
-  letter-spacing: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -.01em;
   line-height: 1.12;
   overflow-wrap: break-word;
   text-align: center;
@@ -224,29 +229,20 @@
 .design-rarity-face[data-card-quote]::after {
   position: absolute;
   inset-block-end: 2.36%;
-  inset-inline-start: 54.3%;
+  inset-inline-start: 50%;
   width: 14.14%;
   height: 3.92%;
   translate: -50% 0;
-  background: #151a1c;
+  background: var(--card);
   content: "";
 }
-.design-rarity-face .card-face-quote {
-  position: absolute;
-  inset-block-start: 18.74%;
-  inset-inline-start: 50%;
-  width: 9.14%;
-  translate: -50% 0;
-}
-.design-rarity-face[data-card-quote] .design-rarity-copy {
-  inset-block-start: 30.95%;
-  inset-inline-start: 50%;
-  width: 66.25%;
-}
+.design-rarity-content { position: absolute; inset: 13% 14% 20%; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; overflow-y: auto; }
+.design-rarity-content .card-face-quote { width: 13%; }
+.design-rarity-content .design-rarity-copy { position: static; width: 100%; translate: none; }
 .design-rarity-face[data-card-quote] .design-rarity-icon {
   z-index: 1;
   inset-block-start: 94.71%;
-  inset-inline-start: 54.3%;
+  inset-inline-start: 50%;
 }
 @media (max-width: 42rem) {
   .design-cardback-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

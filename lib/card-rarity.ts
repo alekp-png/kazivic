@@ -22,8 +22,8 @@ export const cardFaceStyles = [
 
 export const { usePreference: useCardFaceStyle, select: selectCardFaceStyle } =
   createPreviewPreference(
-    "kazivic:rarity-stroke",
+    "kazivic:card-face-style-v2",
     cardFaceStyles,
-    "neutral",
+    "quote",
     { currentOnly: false }
   )

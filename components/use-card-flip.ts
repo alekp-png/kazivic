@@ -11,10 +11,11 @@ import {
   revealSpeed,
 } from "@/components/joke-motion"
 import { usesPressurePop, usesRarityBurst, type CardAnimation } from "@/lib/card-animation"
-import { getRarityColor } from "@/lib/card-rarity"
 import { readCardTilt } from "@/lib/card-tilt"
 import { readStrokeEasing } from "@/lib/stroke-easing"
 import { getJokeVoice } from "@/lib/joke-voice"
+import { readLineLoad } from "@/lib/line-load"
+import { readSwellingEase } from "@/lib/swelling-ease"
 import type { Joke } from "@/lib/jokes"
 
 const setupWordDuration = 0.2 + 0.2 * revealSpeed
@@ -24,6 +25,30 @@ const cardArrivalOffset = 0.16
 const cardArrivalDuration = 0.52
 const archiveHold = 0.2
 const burstRevealLead = 0.5
+
+function matchPackOutline(outline: SVGSVGElement, innerStroke: SVGSVGElement) {
+  const surface = outline.parentElement?.querySelector(".pack-surface")
+  if (!surface) return
+  const width = outline.clientWidth
+  const height = outline.clientHeight
+  const radius = Number.parseFloat(getComputedStyle(surface).borderTopLeftRadius)
+  const strokeWidth = innerStroke.clientWidth * 0.004
+  const [leftPath, rightPath] = outline.querySelectorAll("path")
+  outline.setAttribute("stroke-width", String(strokeWidth))
+
+  for (const [path, edge, corner, sweep] of [
+    [leftPath, 0.5, radius, 1],
+    [rightPath, width - 0.5, width - radius, 0],
+  ] as const) {
+    const arcRadius = radius - 0.5
+    path.setAttribute("d", [
+      `M${width / 2} ${height - 0.5} H${corner}`,
+      `A${arcRadius} ${arcRadius} 0 0 ${sweep} ${edge} ${height - radius}`,
+      `V${radius} A${arcRadius} ${arcRadius} 0 0 ${sweep} ${corner} 0.5`,
+      `H${width / 2}`,
+    ].join(" "))
+  }
+}
 
 type Turn = () => Joke | undefined | Promise<Joke | undefined>
 type PendingTurn = () => Promise<Joke | undefined>
@@ -80,11 +105,11 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
     const pack = cardBack.current
     if (!pack?.classList.contains("pack-trigger")) return
     gsap.set(pack, { clearProps: "transform" })
-    const traces = pack.querySelectorAll(".pack-rarity-trace")
-    if (traces.length) {
-      gsap.set(traces, { clearProps: "color,--pack-glow-displacement" })
-      gsap.set(pack.querySelectorAll(".pack-rarity-trace path"), { clearProps: "strokeDashoffset" })
-    }
+    const lineLoadElements = pack.querySelectorAll(".pack-inner-stroke, .pack-outline-stroke, .pack-ornament-accent")
+    if (lineLoadElements.length) gsap.set(lineLoadElements, { clearProps: "opacity,filter" })
+    pack.querySelector<HTMLElement>(".pack-artwork-tint")?.style.removeProperty("clip-path")
+    pack.querySelectorAll(":is(.pack-inner-stroke, .pack-outline-stroke) path")
+      .forEach((path) => path.setAttribute("stroke-dashoffset", "1"))
     const displacement = pack.querySelector(".pack-inflation-filter feDisplacementMap")
     if (displacement) {
       displacement.setAttribute("scale", "0")
@@ -183,16 +208,40 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
 
     if (opening) {
       const traceDuration = selection === "tilted-pop" ? 0.49 : pressurePop ? 0.7 : 0.52
-      if (rarityPack) {
-        windup.set(rarityPack.querySelectorAll(".pack-rarity-trace"), { color: getRarityColor(expectedJoke?.rarity) })
-        windup.to(rarityPack.querySelectorAll(".pack-rarity-trace path"), {
-          strokeDashoffset: 0,
-          autoRound: false,
-          duration: traceDuration,
-          ease: pressurePop
-            ? (progress: number) => gsap.parseEase(`${readStrokeEasing()}.inOut`)(progress)
-            : "sine.inOut",
-        })
+      const innerStroke = rarityPack?.querySelector<SVGSVGElement>(".pack-inner-stroke")
+      const lineLoad = readLineLoad()
+      const outline = lineLoad === "v2" || lineLoad === "v3" ? rarityPack?.querySelector<SVGSVGElement>(".pack-outline-stroke") : null
+      if (rarityPack && innerStroke) {
+        if (outline) matchPackOutline(outline, innerStroke)
+        const stroke = outline ?? innerStroke
+        const ornamentStep = selection === "tilted-pop" ? 0.07 : 0.1
+        const traceStart = ornamentStep * 2
+        windup.set(rarityPack.querySelectorAll('.pack-ornament-accent[data-ornament-part="star"]'), { opacity: 1 }, 0)
+        windup.set(rarityPack.querySelectorAll('.pack-ornament-accent:not([data-ornament-part="star"])'), { opacity: 1 }, ornamentStep)
+        const ease = pressurePop
+          ? (progress: number) => gsap.parseEase(`${readStrokeEasing()}.inOut`)(progress)
+          : "sine.inOut"
+        if (lineLoad === "v4") {
+          windup.to(rarityPack.querySelectorAll(".pack-artwork-tint"), {
+            clipPath: "inset(0% 0 0 0)",
+            duration: traceDuration,
+            ease,
+          }, traceStart)
+        } else {
+          windup.set(stroke, { opacity: 1 }, traceStart)
+          windup.to(stroke.querySelectorAll("path"), {
+            attr: { "stroke-dashoffset": 0 },
+            duration: traceDuration,
+            ease,
+          }, traceStart)
+        }
+        if (lineLoad === "v3") {
+          windup.to(stroke, {
+            opacity: 0,
+            duration: selection === "tilted-pop" ? 0.14 : 0.2,
+            ease: "none",
+          }, traceStart + traceDuration)
+        }
       }
       if (!pressurePop) {
         const shakeStart = windup.duration()
@@ -227,11 +276,11 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
       }
       if (rarityPack) {
         const tiltedPop = selection === "tilted-pop"
-        const swellStart = windup.duration() - (tiltedPop ? 0.2 : 0)
         const duringSwell = selection === "v7"
-        const tiltedPopBurstAt = 0.7
-        if (tiltedPop) windup.timeScale(tiltedPopBurstAt / 1.0)
-        const swellDuration = tiltedPop ? tiltedPopBurstAt - swellStart : duringSwell ? 0.9 : 0.5
+        const quickPop = selection === "v5" || selection === "v8"
+        const swellStart = windup.duration()
+        const swellDuration = tiltedPop ? 0.8 * 0.7 : duringSwell ? 0.9 : selection === "v8" ? 0.8 : quickPop ? 0.7 : 0.5
+        if (tiltedPop) windup.timeScale(0.7)
         const tilt = tiltedPop || duringSwell ? readCardTilt() : undefined
         animateViewportBurst(
           windup,
@@ -241,17 +290,29 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
           pressurePop ? {
             host: node,
             tilt,
-            swellMultiplier: tiltedPop ? 1.21 : undefined,
+            swellMultiplier: tiltedPop ? 1.21 : quickPop ? 1.2 : undefined,
+            swellEase: quickPop ? readSwellingEase() : undefined,
             tiltSettle: duringSwell ? { hold: 0.1, duration: 0.6 } : undefined,
           } : undefined
         )
+        if (selection === "v8") {
+          const trembleDuration = 0.3
+          windup.to(rarityPack, {
+            keyframes: {
+              x: [0, -2.535, 3.38, -4.225, 4.225, 0],
+              rotateZ: [0, -1.64775, 2.30685, -2.96595, 2.96595, 0],
+              easeEach: "sine.inOut",
+            },
+            duration: trembleDuration,
+          }, `viewport-burst-=${trembleDuration}`)
+        }
         if (tilt) {
-          const tiltStart = duringSwell ? swellStart - 0.2 : traceDuration / 2
+          const tiltStart = duringSwell ? swellStart - 0.2 : swellStart
           windup.to(rarityPack, {
             rotateX: tilt.x,
             rotateY: tilt.y,
             rotateZ: tilt.z,
-            duration: duringSwell ? swellDuration : tiltedPopBurstAt - tiltStart,
+            duration: swellDuration,
             ease: "sine.inOut",
           }, tiltStart)
         }
@@ -533,13 +594,6 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
     })
   }
 
-  function skipFlip() {
-    const turn = turnCard.current
-    if (!turn) return
-    stopFlip()
-    void turn().finally(() => finishFlip())
-  }
-
   return {
     animation,
     bindAudio,
@@ -555,6 +609,5 @@ export function useCardFlip(enabled: boolean, selection: CardAnimation) {
     sendToArchive,
     canFlip,
     animateFlip,
-    skipFlip,
   }
 }

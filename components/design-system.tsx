@@ -32,6 +32,7 @@ import {
   revealSpeed,
 } from "@/components/joke-motion"
 import { PackArtwork } from "@/components/pack-artwork"
+import { selectSiteFont, siteFonts, useSiteFont } from "@/components/site-font"
 import { CardFaceQuote } from "@/components/card-face-quote"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -76,7 +77,6 @@ const typeSamples = [
   ["heading", "Section heading", "40 px · 700", "Jokes"],
   ["wordmark", "Wordmark", "24 px · 700", "kazhivic."],
   ["joke", "Card copy", "18 px · 400", "Know a better one? Tell it."],
-  ["body", "Body text", "16 px · 400", "One card a day."],
   ["detail", "Labels and navigation", "14 px · 700", "Daily joke"],
   ["mono", "Code values", "Geist Mono", "--spacing: 0.25rem"],
 ] as const
@@ -175,12 +175,30 @@ function Spacing() {
 }
 
 function Typography() {
+  const font = useSiteFont()
+
   return (
     <>
       <h2>Typography</h2>
+      <Tabs.Root value={font} onValueChange={selectSiteFont} className="design-font-tabs">
+        <Tabs.List className="design-tabs" aria-label="Website font">
+          {siteFonts.map(({ id, label }) => <Tabs.Tab key={id} value={id}>{label}</Tabs.Tab>)}
+        </Tabs.List>
+        {siteFonts.map(({ id, label }) => (
+          <Tabs.Panel key={id} value={id}>
+            <TypographyScale family={label} />
+          </Tabs.Panel>
+        ))}
+      </Tabs.Root>
+    </>
+  )
+}
+
+function TypographyScale({ family }: { family: string }) {
+  return (
+    <>
       <p className="design-description">
-        Fira Sans Bold with −2% letter spacing for headings and interface
-        labels. Fira Sans Regular for longer copy. Geist Mono for code values.
+        {family} with −1% letter spacing. Geist Mono for code values.
       </p>
       <ul className="design-type-list">
         {typeSamples.map(([role, label, size, text]) => (
@@ -193,6 +211,34 @@ function Typography() {
           </li>
         ))}
       </ul>
+      <h3 className="design-body-heading">Headlines</h3>
+      {[64, 60, 56, 52, 48, 44, 40, 36, 32, 28, 24].map((size) => (
+        <ul className="design-type-list design-type-group" key={size}>
+          {([ ["Medium", 500], ["Semibold", 600], ["Bold", 700] ] as const).map(([weightName, weight]) => (
+            <li key={`${size}-${weight}`}>
+              <div className="design-type-meta">
+                <strong>Headline {size} {weightName}</strong>
+                <code>{size} px · {weight}</code>
+              </div>
+              <p className="design-type-headline-sample" style={{ fontSize: size, fontWeight: weight }}>Open a joke.</p>
+            </li>
+          ))}
+        </ul>
+      ))}
+      <h3 className="design-body-heading">Body text</h3>
+      {[14, 15, 16, 18, 20].map((size) => (
+        <ul className="design-type-list design-type-group" key={size}>
+          {([ ["Regular", 400], ["Medium", 500], ["Semibold", 600] ] as const).map(([weightName, weight]) => (
+            <li key={`${size}-${weight}`}>
+              <div className="design-type-meta">
+                <strong>Body {size} {weightName}</strong>
+                <code>{size} px · {weight}</code>
+              </div>
+              <p className="design-type-body" style={{ fontSize: size, fontWeight: weight }}>One card a day.</p>
+            </li>
+          ))}
+        </ul>
+      ))}
     </>
   )
 }
@@ -348,7 +394,7 @@ function CardFaces() {
             <figure>
               <Card className="design-rarity-face" data-card-quote={quoteFace || undefined}>
                 {quoteFace ? (
-                  <CardFaceQuote />
+                  <div className="design-rarity-content"><CardFaceQuote /><p className="design-rarity-copy">{quoteRaritySample}</p></div>
                 ) : coloredStrokes ? (
                   <span
                     className="design-rarity-frame design-rarity-frame-tinted"
@@ -358,7 +404,7 @@ function CardFaces() {
                 ) : (
                   <Image className="design-rarity-frame" src={`${rarityAssets}/frame.svg`} alt="" width={1152} height={1469} />
                 )}
-                <p className="design-rarity-copy">{quoteFace ? quoteRaritySample : raritySample}</p>
+                {!quoteFace && <p className="design-rarity-copy">{raritySample}</p>}
                 <Image className="design-rarity-icon" src={`${rarityAssets}/${rarity}.svg`} alt="" width={88} height={32} />
               </Card>
               <figcaption>{label}</figcaption>

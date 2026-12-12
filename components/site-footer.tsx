@@ -6,16 +6,9 @@ export function SiteFooter({ english = false }: { english?: boolean }) {
       <Link
         href="/"
         className="wordmark"
-        aria-label={english ? "Kazhivic home" : "Кажи виц, почетна"}
+        aria-label={english ? "Vidivic home" : "Види виц, почетна"}
       >
-        {english ? (
-          "kazhivic"
-        ) : (
-          <>
-            кажи<span>виц</span>
-          </>
-        )}
-        <b>.</b>
+        види<span>виц</span>
       </Link>
       <span>
         {english ? "Macedonian humor · 18+" : "Македонски хумор · 18+"}

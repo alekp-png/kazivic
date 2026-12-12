@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useRef, type PointerEvent } from "react"
+import { useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent } from "react"
 import { MotionJokeCopy } from "@/components/joke-motion"
 import { JokeCardFace } from "@/components/joke-card-face"
 import { PackArtwork, PackBurstArtwork } from "@/components/pack-artwork"
 import type { useCardFlip } from "@/components/use-card-flip"
 import { usesPackArtwork, usesPressurePop, usesRarityBurst } from "@/lib/card-animation"
 import { jokeVoice } from "@/lib/joke-voice"
+import { readCatalog, readServerCatalog, subscribeCatalog } from "@/lib/joke-catalog"
 import type { Joke } from "@/lib/jokes"
 
 const sparks = Array.from({ length: 30 }, (_, index) => index)
@@ -41,6 +42,8 @@ export function CardStage({
   loading = false,
   openLabel,
   closeLabel,
+  remainingBehind = 0,
+  nextArtwork,
 }: {
   flip: ReturnType<typeof useCardFlip>
   joke: Joke | undefined
@@ -52,6 +55,8 @@ export function CardStage({
   loading?: boolean
   openLabel: string
   closeLabel?: string
+  remainingBehind?: number
+  nextArtwork?: string
 }) {
   const {
     animation,
@@ -68,12 +73,13 @@ export function CardStage({
     cardBack,
   } = flip
   const stageRef = useRef<HTMLDivElement>(null)
+  const catalog = useSyncExternalStore(subscribeCatalog, readCatalog, readServerCatalog)
   const idle = !joke && !flipping && !archived
   const showPack = usesPackArtwork(animation) && !flyingToArchive
   const rarityBurst = usesRarityBurst(animation)
   const faceJoke = joke ?? packReveal?.preview
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const stage = stageRef.current
     if (!trackViewport || !idle || !stage) return
 
@@ -97,12 +103,12 @@ export function CardStage({
         const bounds = stage.getBoundingClientRect()
         setTilt(
           stage,
-          viewportOffset(
+          1.2 * viewportOffset(
             mouseX,
             bounds.left + bounds.width / 2,
             window.innerWidth
           ),
-          viewportOffset(
+          1.2 * viewportOffset(
             mouseY,
             bounds.top + bounds.height / 2,
             window.innerHeight
@@ -112,6 +118,12 @@ export function CardStage({
     }
 
     window.addEventListener("pointermove", track, { passive: true })
+    const initialTilt = getComputedStyle(stage)
+    for (const axis of ["--tilt-x", "--tilt-y"]) {
+      const value = initialTilt.getPropertyValue(axis)
+      if (value) stage.style.setProperty(axis, value)
+    }
+    window.dispatchEvent(new Event("vidivic:tilt-ready"))
     window.addEventListener("blur", reset)
     document.documentElement.addEventListener("pointerleave", reset)
     return () => {
@@ -152,7 +164,7 @@ export function CardStage({
       {animation !== "v1" && (
         <audio ref={bindAudio} src={`/${jokeVoice.file}`} preload="auto" />
       )}
-      {motionJoke && (
+      {motionJoke && catalog[motionJoke.slug]?.tag !== "Disabled" && !catalog[motionJoke.slug]?.deleted && (
         <div className="motion-joke" ref={motionText} aria-hidden="true">
           <MotionJokeCopy joke={motionJoke} />
         </div>
@@ -164,7 +176,14 @@ export function CardStage({
           <span className="reveal-spark" key={index} />
         ))}
       </div>
-      <div className="card-tilt" data-idle={idle}>
+      <div className="card-tilt" data-idle={idle} data-stack-tucked={(Boolean(joke) && !flyingToArchive) || undefined}>
+        {remainingBehind > 1 && <span className="stack-card stack-card-left" aria-hidden="true" />}
+        {remainingBehind > 0 && <span className="stack-card stack-card-right" aria-hidden="true" />}
+        {flyingToArchive && nextArtwork && (
+          <div className="card-back card-face next-card-back" aria-hidden="true">
+            <PackArtwork artwork={nextArtwork} preload />
+          </div>
+        )}
         <div className="deck">
           <div className="card-motion" ref={flipRef} data-pack-reveal={Boolean(packReveal) || undefined}>
             {faceJoke && (
@@ -194,7 +213,6 @@ export function CardStage({
                     preload={preload}
                     rarityBurst={rarityBurst}
                     pressurePop={usesPressurePop(animation)}
-                    outerGlow={usesPressurePop(animation)}
                   />
                 ) : (
                   <PackArtwork artwork={artwork} preload={preload} />

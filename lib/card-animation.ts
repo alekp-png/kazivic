@@ -8,12 +8,13 @@ export const cardAnimations = [
   { id: "v5", label: "Quick Pop", aliases: ["v6"] },
   { id: "tilted-pop", version: "v6", label: "Tilted Pop" },
   { id: "v7", label: "Swell Tilt" },
+  { id: "v8", label: "Tremble Pop" },
 ] as const
 
 export type CardAnimation = (typeof cardAnimations)[number]["id"]
 
 export function usesPressurePop(animation: CardAnimation) {
-  return animation === "v5" || animation === "tilted-pop" || animation === "v7"
+  return animation === "v5" || animation === "tilted-pop" || animation === "v7" || animation === "v8"
 }
 
 export function usesRarityBurst(animation: CardAnimation) {

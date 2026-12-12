@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from "react"
+import { previewStorageKey, savedPreviewPreferences } from "./saved-preview"
 
 export const tiltAxes = ["x", "y", "z"] as const
 export const tiltLimit = 45
 type TiltAxis = (typeof tiltAxes)[number]
 export type CardTilt = Record<TiltAxis, number>
 
-const storageKey = "kazivic:card-tilt"
+const storageKey = previewStorageKey("kazivic:card-tilt")
 const defaultTilt: CardTilt = { x: 5, y: 5, z: 0 }
-const defaultSnapshot = JSON.stringify(defaultTilt)
+const defaultSnapshot = savedPreviewPreferences?.["kazivic:card-tilt"] ?? JSON.stringify(defaultTilt)
 const listeners = new Set<() => void>()
 let sessionSnapshot: string | undefined
 

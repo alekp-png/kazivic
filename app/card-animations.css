@@ -151,33 +151,50 @@
   clip-path: polygon(29% 0, 57% 0, 49% 34%, 53% 53%, 27% 46%);
   transform-origin: 41% 24%;
 }
-.pack-rarity-trace {
+.pack-artwork-face.pack-artwork-tint {
+  aspect-ratio: 1;
+  background: var(--brand-accent);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  filter: none;
+  clip-path: inset(100% 0 0 0);
+}
+.pack-artwork-ornament.pack-ornament-accent {
+  aspect-ratio: 88 / 40;
+  background: var(--brand-accent);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  opacity: 0;
+}
+.pack-ornament-accent[data-ornament-part="star"] { clip-path: inset(0 25%); }
+.pack-ornament-accent[data-ornament-part="left-dot"] { clip-path: inset(0 75% 0 0); }
+.pack-ornament-accent[data-ornament-part="right-dot"] { clip-path: inset(0 0 0 75%); }
+.pack-artwork:has(.pack-inner-stroke) .pack-artwork-frame {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 58% 100%, 58% 98%, 42% 98%, 42% 100%, 0 100%);
+}
+.pack-inner-stroke,
+.pack-outline-stroke {
   position: absolute;
-  z-index: 4;
+  fill: none;
+  stroke: var(--brand-accent);
+  stroke-linecap: butt;
+  pointer-events: none;
+  overflow: visible;
+  opacity: 0;
+}
+.pack-inner-stroke {
+  inset: var(--pack-frame-inset-y) var(--pack-frame-inset-x);
+  width: calc(100% - 2 * var(--pack-frame-inset-x));
+  height: calc(100% - 2 * var(--pack-frame-inset-y));
+  stroke-width: .4;
+}
+.pack-outline-stroke {
   inset: 0;
   width: 100%;
   height: 100%;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: .65;
-  stroke-linecap: butt;
-  filter: drop-shadow(0 0 1.25px color-mix(in srgb, currentColor 60%, transparent));
-  pointer-events: none;
-}
-.pack-rarity-trace path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-}
-.pack-rarity-glow {
-  z-index: auto;
-  overflow: visible;
-  transform: translateZ(calc(var(--pack-half-depth) - .1px));
-  stroke-width: .9;
-  filter:
-    var(--pack-glow-displacement, opacity(1))
-    drop-shadow(0 0 3px currentColor)
-    drop-shadow(0 0 8px color-mix(in srgb, currentColor 80%, transparent))
-    drop-shadow(0 0 14px color-mix(in srgb, currentColor 50%, transparent));
+  transform: translateZ(calc(var(--pack-half-depth) + .25px));
+  z-index: 3;
 }
 .pack-halo,
 .pack-burst-light {
@@ -264,7 +281,7 @@
   .deck {
   scale: 1.05;
 }
-.card-tilt[data-idle="true"]
+.hero-stage:not([data-home-card]) .card-tilt[data-idle="true"]
   .pack-trigger:not([data-rarity-burst]):is(:hover, :focus-visible)
   .pack-surface::after {
   animation: pack-shine 0.68s ease-out;

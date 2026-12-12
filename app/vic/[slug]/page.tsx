@@ -1,10 +1,10 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { JokeSite } from "@/components/joke-site"
-import { repeatDraws } from "@/lib/daily-game"
-import { developmentJoke, jokes } from "@/lib/jokes"
+import { catalogEntries } from "@/lib/catalog-entries"
+import { catalogEntryToJoke } from "@/lib/joke-catalog"
 
-const shareableJokes = repeatDraws ? [...jokes, developmentJoke] : jokes
+const shareableEntries = catalogEntries.filter((entry) => !entry.deleted && entry.tag !== "Disabled")
 
 export const metadata: Metadata = {
   title: "Ти пратија виц · Кажи виц",
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 }
 
 export function generateStaticParams() {
-  return shareableJokes.map(({ slug }) => ({ slug }))
+  return shareableEntries.map(({ id }) => ({ slug: id }))
 }
 
 export default async function SharePage({
@@ -25,7 +25,7 @@ export default async function SharePage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const joke = shareableJokes.find((entry) => entry.slug === slug)
-  if (!joke) notFound()
-  return <JokeSite sharedJoke={joke} />
+  const entry = shareableEntries.find((item) => item.id === slug)
+  if (!entry) notFound()
+  return <JokeSite sharedJoke={catalogEntryToJoke(entry)} entries={catalogEntries} />
 }

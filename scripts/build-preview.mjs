@@ -104,9 +104,11 @@ try {
       `refs/tags/${version}`,
     ])
     run("tar", ["-xf", snapshot, "-C", checkout])
-    // Apply shared preview controls to the temporary source from each saved tag.
-    cpSync(join(root, switcher), join(checkout, switcher))
-    applyPreviewNavigation(checkout)
+    // Only older snapshots need the shared controls and navigation backport.
+    if (Number(version.slice(1)) <= 6) {
+      cpSync(join(root, switcher), join(checkout, switcher))
+      applyPreviewNavigation(checkout)
+    }
     runPnpm(["install", "--frozen-lockfile"], checkout, {
       ...process.env,
       CI: "1",
