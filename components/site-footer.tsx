@@ -17,7 +17,6 @@ export function SiteFooter({ english = false }: { english?: boolean }) {
         {english ? "Jokes" : "Вицеви"}
       </Link>
       <Link className="mobile-footer-link" href="/za-nas/">{english ? "About" : "За нас"}</Link>
-      <Link className="mobile-footer-link" href="/design/" lang="en">Design</Link>
     </footer>
   )
 }

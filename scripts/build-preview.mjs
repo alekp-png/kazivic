@@ -111,6 +111,26 @@ try {
       cpSync(join(root, switcher), join(checkout, switcher))
       applyPreviewNavigation(checkout)
     }
+    if (version === "v8") {
+      const preferencePath = join(checkout, "lib", "preview-preference.ts")
+      const preferences = readFileSync(preferencePath, "utf8")
+      writeFileSync(preferencePath, preferences.replace(
+        "const available = !currentOnly || hasPreviewControls",
+        "const available = (!currentOnly || hasPreviewControls) && !savedPreviewPreferences"
+      ))
+      const tiltPath = join(checkout, "lib", "card-tilt.ts")
+      const tilt = readFileSync(tiltPath, "utf8")
+      writeFileSync(tiltPath, tilt.replace(
+        "function getSnapshot() {",
+        "function getSnapshot() {\n  if (savedPreviewPreferences) return defaultSnapshot"
+      ))
+      const layoutPath = join(checkout, "app", "layout.tsx")
+      const layout = readFileSync(layoutPath, "utf8")
+      writeFileSync(layoutPath, layout.replace(
+        'localStorage.getItem(${JSON.stringify(previewStorageKey("vidivic:site-font"))}) ?? ',
+        ""
+      ))
+    }
     runPnpm(["install", "--frozen-lockfile"], checkout, {
       ...process.env,
       CI: "1",

@@ -13,6 +13,7 @@ const listeners = new Set<() => void>()
 let sessionSnapshot: string | undefined
 
 function getSnapshot() {
+  if (savedPreviewPreferences) return defaultSnapshot
   if (sessionSnapshot !== undefined) return sessionSnapshot
   try {
     return window.localStorage.getItem(storageKey) ?? defaultSnapshot

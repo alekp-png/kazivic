@@ -8,7 +8,7 @@ export function createPreviewPreference<T extends string>(
   defaultValue: T,
   { currentOnly = true }: { currentOnly?: boolean } = {}
 ) {
-  const available = !currentOnly || hasPreviewControls
+  const available = (!currentOnly || hasPreviewControls) && !savedPreviewPreferences
   const initialValue = options.find(({ id }) => id === savedPreviewPreferences?.[storageKey])?.id ?? defaultValue
   storageKey = previewStorageKey(storageKey)
   const listeners = new Set<() => void>()

@@ -1,16 +1,9 @@
 import type { Metadata, Viewport } from "next"
 import { Geist_Mono } from "next/font/google"
 import localFont from "next/font/local"
-import { CardAnimationSwitcher } from "@/components/card-animation-switcher"
-import { CardDesignSwitcher } from "@/components/card-design-switcher"
-import { CardTiltWidget } from "@/components/card-tilt-widget"
-import { StrokeEasingSwitcher } from "@/components/stroke-easing-switcher"
-import { VersionSwitcher } from "@/components/version-switcher"
-import { BackgroundSwitcher } from "@/components/background-switcher"
-import { hasPreviewControls, previewStorageKey, savedPreviewPreferences } from "@/lib/saved-preview"
+import { savedPreviewPreferences } from "@/lib/saved-preview"
 import { SiteFont } from "@/components/site-font"
 import { MobileNavigation } from "@/components/mobile-navigation"
-import { PreviewViewSwitcher } from "@/components/preview-view-switcher"
 
 import "./globals.css"
 import "./navigation.css"
@@ -70,7 +63,6 @@ export default function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const version = process.env.NEXT_PUBLIC_KAZIVIC_VERSION
   return (
     <html
       lang="mk"
@@ -92,7 +84,7 @@ export default function RootLayout({
             }
           } catch {}
           try {
-            const font = localStorage.getItem(${JSON.stringify(previewStorageKey("vidivic:site-font"))}) ?? ${JSON.stringify(savedPreviewPreferences?.["vidivic:site-font"] ?? "")};
+            const font = ${JSON.stringify(savedPreviewPreferences?.["vidivic:site-font"] ?? "")};
             if (font) document.documentElement.dataset.siteFont = font;
           } catch {}
         ` }} />
@@ -105,19 +97,6 @@ export default function RootLayout({
         <SiteFont />
         {children}
         <MobileNavigation />
-        {version && hasPreviewControls && (
-          <>
-            <StrokeEasingSwitcher />
-            <CardTiltWidget />
-            <CardAnimationSwitcher />
-            <CardDesignSwitcher />
-          </>
-        )}
-        <div className="bottom-preview-widgets">
-          {version && <VersionSwitcher active={version} />}
-          {version && hasPreviewControls && <BackgroundSwitcher />}
-          <PreviewViewSwitcher />
-        </div>
       </body>
     </html>
   )

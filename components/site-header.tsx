@@ -11,7 +11,6 @@ const navItems = [
   { href: "/shtek/", label: "Зачувани" },
   { href: "/arhiva/", label: "Архива" },
   { href: "/za-nas/", label: "За нас" },
-  { href: "/design/", label: "Design" },
 ] as const
 
 export function SiteHeader({
@@ -86,7 +85,6 @@ export function SiteHeader({
             <Link
               key={href}
               href={href}
-              lang={href === "/design/" ? "en" : undefined}
               data-archive-received={(href === "/arhiva/" && archiveReceived) || undefined}
               data-nav-target={href === "/arhiva/" ? "archive" : href === "/shtek/" ? "favorites" : undefined}
               data-pill-selected={current === href || undefined}

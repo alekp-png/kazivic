@@ -2,19 +2,16 @@ body:has(> .phone-preview) {
   padding: 0;
 }
 
-body:has(> .phone-preview) > :is(.mobile-nav, .version-switcher),
-body:has(> .phone-preview) > .bottom-preview-widgets > :not(.preview-view-widget) {
+body:has(> .phone-preview) > .mobile-nav {
   display: none;
-}
-
-body:has(> .phone-preview) > .bottom-preview-widgets {
-  display: flex;
 }
 
 .phone-preview {
   --phone-preview-scale: calc(.845 * min(1, (100dvh - 24px) / 864px, (100vw - 24px) / 410px));
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: .5rem;
   min-height: 100dvh;
   padding: 12px;
   background: radial-gradient(ellipse at 50% 40%, var(--card), var(--background) 72%);

@@ -41,7 +41,6 @@ import {
 import type { Joke } from "@/lib/jokes"
 import { useCardAnimation, usesPackArtwork } from "@/lib/card-animation"
 import { useCardBackground } from "@/lib/card-background"
-import { hasPreviewControls } from "@/lib/saved-preview"
 import { getNavigationTarget } from "@/lib/navigation-target"
 import { getUndiscoveredCardback, undiscoveredCardbacks } from "@/lib/undiscovered-cardbacks"
 
@@ -92,7 +91,7 @@ export function JokeSite({ sharedJoke, entries = [] }: { sharedJoke?: Joke; entr
     ? showCardBack ? (previewOpened % 3) + 1 : Math.max(1, previewOpened)
     : Math.min(3, Math.max(1, openedToday + (showCardBack ? 1 : 0)))
   const animationPreference = useCardAnimation()
-  const animation = canReplay && hasPreviewControls ? animationPreference : "v1"
+  const animation = animationPreference
   const flip = useCardFlip(true, animation)
   const { flipping, flyingToArchive, canFlip, animateFlip, sendToArchive } = flip
   const canDraw = canFlip && (!revealedJoke || canReplay || (!sharedJoke && openedToday < 3))
