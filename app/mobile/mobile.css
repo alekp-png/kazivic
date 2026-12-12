@@ -1,0 +1,85 @@
+body:has(> .phone-preview) {
+  padding: 0;
+}
+
+body:has(> .phone-preview) > :is(.mobile-nav, .version-switcher),
+body:has(> .phone-preview) > .bottom-preview-widgets > :not(.preview-view-widget) {
+  display: none;
+}
+
+body:has(> .phone-preview) > .bottom-preview-widgets {
+  display: flex;
+}
+
+.phone-preview {
+  --phone-preview-scale: calc(.845 * min(1, (100dvh - 24px) / 864px, (100vw - 24px) / 410px));
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 12px;
+  background: radial-gradient(ellipse at 50% 40%, var(--card), var(--background) 72%);
+}
+
+.phone-preview-viewport {
+  position: relative;
+  width: calc(410px * var(--phone-preview-scale));
+  height: calc(864px * var(--phone-preview-scale));
+}
+
+.phone-preview-shell {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 410px;
+  height: 864px;
+  overflow: hidden;
+  border: 10px solid #252a2d;
+  border-radius: 54px;
+  background: var(--background);
+  box-shadow: 0 0 0 1px #444b4f, 0 16px 40px rgb(0 0 0 / 40%);
+  transform: scale(var(--phone-preview-scale));
+  transform-origin: top left;
+}
+
+.phone-preview-screen {
+  display: block;
+  width: 390px;
+  height: 844px;
+  border: 0;
+}
+
+.phone-preview-notch,
+.phone-preview-home-indicator {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.phone-preview-notch {
+  top: 0;
+  width: 154px;
+  height: 26px;
+  border-radius: 0 0 17px 17px;
+  background: #08090a;
+}
+
+.phone-preview-notch::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #1a1d1f;
+}
+
+.phone-preview-home-indicator {
+  bottom: 8px;
+  width: 134px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--foreground);
+  opacity: .85;
+}

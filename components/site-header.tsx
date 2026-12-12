@@ -1,6 +1,6 @@
 "use client"
 
-import { useLayoutEffect, useRef, type MouseEvent, type Ref } from "react"
+import { useLayoutEffect, useRef, type MouseEvent } from "react"
 import Link from "next/link"
 import { UserRound } from "lucide-react"
 import { JokeSubmission } from "@/components/joke-submission"
@@ -17,12 +17,10 @@ const navItems = [
 export function SiteHeader({
   current,
   english = false,
-  archiveLinkRef,
   archiveReceived,
 }: {
   current?: (typeof navItems)[number]["href"]
   english?: boolean
-  archiveLinkRef?: Ref<HTMLAnchorElement>
   archiveReceived?: boolean
 }) {
   const navRef = useRef<HTMLElement>(null)
@@ -89,9 +87,8 @@ export function SiteHeader({
               key={href}
               href={href}
               lang={href === "/design/" ? "en" : undefined}
-              ref={href === "/arhiva/" ? archiveLinkRef : undefined}
               data-archive-received={(href === "/arhiva/" && archiveReceived) || undefined}
-              data-favorites-link={href === "/shtek/" || undefined}
+              data-nav-target={href === "/arhiva/" ? "archive" : href === "/shtek/" ? "favorites" : undefined}
               data-pill-selected={current === href || undefined}
               aria-current={current === href ? "page" : undefined}
               onClick={(event) => navigate(event, href)}

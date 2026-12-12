@@ -135,6 +135,15 @@
 .joke-card[data-card-quote] .joke-copy {
   text-align: center;
 }
+.archive-joke-preview > .card-close {
+  display: none;
+}
+@media (max-width: 42rem) {
+  .joke-card.archive-joke-card .joke-copy { font-size: 15px; }
+  .archive-joke-preview { position: relative; cursor: pointer; }
+  .archive-joke-preview > .card-close { display: grid; }
+  .archive-joke-preview[data-in-flight] { opacity: 0; }
+}
 .joke-card[data-card-quote] .card-face-quote {
   width: 9.14cqw;
   margin-inline: auto;

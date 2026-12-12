@@ -58,7 +58,9 @@ function build(cwd, version, basePath = "") {
 }
 
 function applyPreviewNavigation(checkout) {
-  cpSync(join(root, navigationStyles), join(checkout, navigationStyles))
+  // These snapshots use the header navigation from before the mobile tab bar.
+  const classicNavigation = execFileSync("git", ["show", "v7:app/navigation.css"], { cwd: root })
+  writeFileSync(join(checkout, navigationStyles), classicNavigation)
   const layoutPath = join(checkout, "app", "layout.tsx")
   let layout = readFileSync(layoutPath, "utf8")
   if (!layout.includes("./navigation.css")) {

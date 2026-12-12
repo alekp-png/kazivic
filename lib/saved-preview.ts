@@ -2,7 +2,7 @@ const version = process.env.NEXT_PUBLIC_KAZIVIC_VERSION
 const basePath = process.env.NEXT_PUBLIC_KAZIVIC_VERSION_BASE
 
 export const savedPreviewPreferences: Readonly<Record<string, string>> | undefined =
-  basePath && version === "v7" ? {
+  basePath && (version === "v7" || version === "v8") ? {
     "kazivic:card-animation": "v5",
     "kazivic:card-design": "v1",
     "kazivic:card-face-style-v2": "quote",

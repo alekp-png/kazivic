@@ -3,10 +3,11 @@
 import { Heart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { setFavorite } from "@/lib/daily-game"
+import { getNavigationTarget } from "@/lib/navigation-target"
 
 function animateFavorite(button: HTMLButtonElement) {
   const icon = button.querySelector("svg")
-  const target = document.querySelector<HTMLElement>("[data-favorites-link]")
+  const target = getNavigationTarget("favorites")
   if (!icon || !target || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
 
   const start = icon.getBoundingClientRect()
@@ -35,7 +36,7 @@ export function FavoriteButton({ slug, favorite, iconOnly = false }: { slug: str
       size={iconOnly ? "default" : "sm"}
       variant={iconOnly ? "outline" : "ghost"}
       className="favorite-button"
-      aria-label={iconOnly ? "Зачувај во Омилени" : undefined}
+      aria-label={iconOnly ? "Зачувај во Зачувани" : undefined}
       aria-pressed={favorite}
       onClick={(event) => {
         const button = event.currentTarget

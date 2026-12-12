@@ -1,4 +1,4 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { Geist_Mono } from "next/font/google"
 import localFont from "next/font/local"
 import { CardAnimationSwitcher } from "@/components/card-animation-switcher"
@@ -9,6 +9,8 @@ import { VersionSwitcher } from "@/components/version-switcher"
 import { BackgroundSwitcher } from "@/components/background-switcher"
 import { hasPreviewControls, previewStorageKey, savedPreviewPreferences } from "@/lib/saved-preview"
 import { SiteFont } from "@/components/site-font"
+import { MobileNavigation } from "@/components/mobile-navigation"
+import { PreviewViewSwitcher } from "@/components/preview-view-switcher"
 
 import "./globals.css"
 import "./navigation.css"
@@ -61,6 +63,8 @@ export const metadata: Metadata = {
   description: "Една карта на ден. Преврти ја и види што ти се паднало.",
 }
 
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#0a0c0d" }
+
 export default function RootLayout({
   children,
 }: {
@@ -83,6 +87,11 @@ export default function RootLayout({
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap" />
         <script dangerouslySetInnerHTML={{ __html: `
           try {
+            if (window.frameElement?.hasAttribute('data-iphone-14-screen')) {
+              document.documentElement.dataset.iphonePreview = '';
+            }
+          } catch {}
+          try {
             const font = localStorage.getItem(${JSON.stringify(previewStorageKey("vidivic:site-font"))}) ?? ${JSON.stringify(savedPreviewPreferences?.["vidivic:site-font"] ?? "")};
             if (font) document.documentElement.dataset.siteFont = font;
           } catch {}
@@ -95,6 +104,7 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         <SiteFont />
         {children}
+        <MobileNavigation />
         {version && hasPreviewControls && (
           <>
             <StrokeEasingSwitcher />
@@ -103,12 +113,11 @@ export default function RootLayout({
             <CardDesignSwitcher />
           </>
         )}
-        {version && (
-          <div className="bottom-preview-widgets">
-            <VersionSwitcher active={version} />
-            {hasPreviewControls && <BackgroundSwitcher />}
-          </div>
-        )}
+        <div className="bottom-preview-widgets">
+          {version && <VersionSwitcher active={version} />}
+          {version && hasPreviewControls && <BackgroundSwitcher />}
+          <PreviewViewSwitcher />
+        </div>
       </body>
     </html>
   )
