@@ -1,10 +1,10 @@
 export const undiscoveredCardbacks = [
-  { label: "Goofy", artwork: "/cardbacks/goofy.png" },
-  { label: "Heart eyes", artwork: "/cardbacks/heart-eyes.png" },
-  { label: "Laugh", artwork: "/cardbacks/laugh.png" },
-  { label: "Wink", artwork: "/cardbacks/wink.png" },
-  { label: "Surprised", artwork: "/cardbacks/surprised.png" },
-  { label: "Dizzy", artwork: "/cardbacks/dizzy.png" },
+  { label: "Goofy", artwork: "/cardbacks/goofy.webp" },
+  { label: "Heart eyes", artwork: "/cardbacks/heart-eyes.webp" },
+  { label: "Laugh", artwork: "/cardbacks/laugh.webp" },
+  { label: "Wink", artwork: "/cardbacks/wink.webp" },
+  { label: "Surprised", artwork: "/cardbacks/surprised.webp" },
+  { label: "Dizzy", artwork: "/cardbacks/dizzy.webp" },
 ] as const
 
 export function getUndiscoveredCardback(index: number) {

@@ -27,8 +27,8 @@ export function PackArtwork({
         </svg>
       )}
       <span className="pack-artwork-logo">{english ? <>vidi<span>vic</span></> : <>види<span>виц</span></>}</span>
-      <Image className="pack-artwork-star pack-artwork-star-top" src={`${versionBase}/cardbacks/star-top.png`} alt="" width={205} height={215} />
-      <Image className="pack-artwork-star pack-artwork-star-bottom" src={`${versionBase}/cardbacks/star-bottom.png`} alt="" width={177} height={189} />
+      <Image className="pack-artwork-star pack-artwork-star-top" src={`${versionBase}/cardbacks/star-top.webp`} alt="" width={205} height={215} />
+      <Image className="pack-artwork-star pack-artwork-star-bottom" src={`${versionBase}/cardbacks/star-bottom.webp`} alt="" width={177} height={189} />
       <Image
         className="pack-artwork-face"
         src={`${versionBase}${artwork}`}

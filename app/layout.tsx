@@ -4,6 +4,7 @@ import localFont from "next/font/local"
 import { savedPreviewPreferences } from "@/lib/saved-preview"
 import { SiteFont } from "@/components/site-font"
 import { MobileNavigation } from "@/components/mobile-navigation"
+import { undiscoveredCardbacks } from "@/lib/undiscovered-cardbacks"
 
 import "./globals.css"
 import "./navigation.css"
@@ -89,7 +90,7 @@ export default function RootLayout({
           } catch {}
         ` }} />
         <style id="initial-cardback-style" />
-        <script dangerouslySetInnerHTML={{ __html: `try{if(location.pathname==='/'){const a=['goofy','heart-eyes','laugh','wink','surprised','dizzy'];const p=Number(sessionStorage.getItem('vidivic:last-cardback')??-1);const i=(p+1+Math.floor(Math.random()*(a.length-1)))%a.length;sessionStorage.setItem('vidivic:initial-cardback',String(i));sessionStorage.setItem('vidivic:last-cardback',String(i));const s=document.getElementById('initial-cardback-style').sheet;s.insertRule('.hero-stage .pack-artwork-face{visibility:hidden}');s.insertRule('.hero-stage .pack-artwork::before{content:"";position:absolute;left:9.22%;top:20.09%;width:81.72%;aspect-ratio:1;background:url("/cardbacks/'+a[i]+'.png") center/contain no-repeat;filter:drop-shadow(0 0 3.2cqw rgba(211,211,211,.2))}')}}catch{}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{if(location.pathname==='/'){const a=${JSON.stringify(undiscoveredCardbacks.map(({ artwork }) => artwork))};const p=Number(sessionStorage.getItem('vidivic:last-cardback')??-1);const i=(p+1+Math.floor(Math.random()*(a.length-1)))%a.length;sessionStorage.setItem('vidivic:initial-cardback',String(i));sessionStorage.setItem('vidivic:last-cardback',String(i));const s=document.getElementById('initial-cardback-style').sheet;s.insertRule('.hero-stage .pack-artwork-face{visibility:hidden}');s.insertRule('.hero-stage .pack-artwork::before{content:"";position:absolute;left:9.22%;top:20.09%;width:81.72%;aspect-ratio:1;background:url("'+a[i]+'") center/contain no-repeat;filter:drop-shadow(0 0 3.2cqw rgba(211,211,211,.2))}')}}catch{}` }} />
         <style id="initial-tilt-style" />
         <script dangerouslySetInnerHTML={{ __html: initialTiltScript }} />
       </head>
